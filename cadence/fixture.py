@@ -58,7 +58,7 @@ def picture(token, phase, *, hidden=False, offset=(0, 0), scale=1.0, sway=0):
             for finger in range(1 if token == "A" else 4):
                 circle(x - 5 + finger * 4, y - 10, 2, color)
     if hidden:
-        draw.rectangle([at(130, 105), at(194, 154)], fill="#586479")
+        draw.rectangle([at(130, 105), at(194, 166)], fill="#586479")
     return image
 
 
