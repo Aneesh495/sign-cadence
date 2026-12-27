@@ -13,6 +13,7 @@ from .language import translate, LOCALES
 from .limits import MAX_FRAMES, MAX_MS
 from .model import Encoder
 from .video import frames
+from .phrases import decode as translate_private
 
 ASSETS = Path(__file__).with_name("weights")
 DEMO_SHA = "7e4eff2044be492a6c86e59168eb75228d0769154299e3df0a43de62df34d393"
@@ -100,6 +101,14 @@ class Stream:
         meaning = translate(tokens, self.locale) if self.probe else None
         text = meaning.text if self.probe else " ".join(tokens)
         reasons = sorted({issue["reason"] for issue in self.issues})
+        if not self.probe and self.model:
+            reading = translate_private(tokens, self.locale, self.model.phrases)
+            text = reading.text
+            reasons.extend(reading.reasons)
+            reasons.append("private-model-review")
+            if len(text) > 300:
+                text = ""
+                reasons.append("caption-limit")
         if not self.model:
             reasons.append("no-authorized-model")
         elif not hits or (meaning and not meaning.complete):

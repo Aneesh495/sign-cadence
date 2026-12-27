@@ -38,9 +38,6 @@ def run(models, executable, output):
                 def click(key):
                     return page.locator("#" + key).click()
 
-                def text(key):
-                    return page.locator("#" + key).inner_text()
-
                 click("sample")
                 expect(page.locator("#status")).to_have_text("Uncertain")
                 expect(page.locator("#speak")).to_be_disabled()

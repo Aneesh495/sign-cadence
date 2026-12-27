@@ -12,15 +12,19 @@ from .model import Encoder, Sample, train
 from .metrics import align
 from .beam import Beam
 from .captions import clean
+from .phrases import fit as phrase_table, validate_targets
 
 
 def labels(data, task):
     raw = parse(data)
     require(
-        isinstance(raw, dict) and set(raw) == {"version", "tokens"} and raw["version"] == 1,
+        isinstance(raw, dict)
+        and set(raw) in ({"version", "tokens"}, {"version", "tokens", "targets"})
+        and raw["version"] == 1,
         "annotation",
         "Invalid annotation.",
     )
+    validate_targets(raw.get("targets", {}))
     tokens = raw["tokens"]
     require(
         isinstance(tokens, list)
@@ -83,6 +87,7 @@ def fit(manifest, approved, directory, models, destination, seed):
     task = tasks.pop()
     annotations = {}
     vocabulary = set()
+    pairs = []
     for row in plan.rows:
         name = row["id"]
         require(
@@ -92,6 +97,7 @@ def fit(manifest, approved, directory, models, destination, seed):
         require(sha(label) == row["annotation"], "input", "Annotation changed.")
         annotations[name] = labels(label, task)
         if row["split"] == "train":
+            pairs.append(([t["text"] for t in annotations[name]], parse(label).get("targets", {})))
             vocabulary.update(t["text"] for t in annotations[name])
     vocab = ["", *sorted(vocabulary)]
     require(2 <= len(vocab) <= 512, "model", "Invalid training vocabulary.")
@@ -132,6 +138,7 @@ def fit(manifest, approved, directory, models, destination, seed):
         "manifest": plan.digest,
         "scores": scores,
         "vocab": vocab,
+        "phrases": phrase_table(pairs),
         "private": True,
         "weights": model.save().hex(),
     }
@@ -154,4 +161,6 @@ def load(path, digest):
     require(
         vocab[0] == "" and all(clean(s) == s for s in vocab[1:]), "model", "Invalid vocabulary."
     )
-    return Encoder.load(bytes.fromhex(report["weights"]), 2 * SIZE, len(vocab)), vocab
+    model = Encoder.load(bytes.fromhex(report["weights"]), 2 * SIZE, len(vocab))
+    model.phrases = report["phrases"]
+    return model, vocab
