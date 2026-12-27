@@ -45,14 +45,17 @@ def render(text, locale):
     engine = shutil.which("espeak-ng")
     require(engine, "voice", "Install espeak-ng or use macOS voices.")
     voice = LINUX[locale]
-    result = subprocess.run(
-        [engine, "--stdin", "-w", "/dev/stdout", "-v", voice],
-        input=text.encode(),
-        capture_output=True,
-        timeout=20,
-        check=True,
-    )
-    return "espeak-ng", voice, result.stdout
+    with TemporaryDirectory(prefix="cadence-") as directory:
+        path = Path(directory) / "speech.wav"
+        subprocess.run(
+            [engine, "--stdin", "-w", str(path), "-v", voice],
+            input=text.encode(),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=20,
+            check=True,
+        )
+        return "espeak-ng", voice, read(path, MAX_WAVE)
 
 
 def pcm(data):
