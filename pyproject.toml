@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sign-cadence"
+version = "0.1.0rc1"
+description = "An offline ASL video, caption revision and speech research lab"
+requires-python = ">=3.12,<3.13"
+dependencies = ["av==16.1.0", "numpy==2.2.6", "cryptography==46.0.5", "Pillow==12.2.0"]
+
+[project.optional-dependencies]
+vision = ["mediapipe==0.10.32", "opencv-contrib-python==4.12.0.88"]
+
+[project.scripts]
+cadence = "cadence.cli:main"
+
+[tool.setuptools]
+packages = ["cadence"]
+
+[tool.setuptools.package-data]
+cadence = ["static/*", "*.json", "weights/*.npz"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
