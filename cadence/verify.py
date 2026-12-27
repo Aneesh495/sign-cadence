@@ -27,6 +27,18 @@ def check(value, code):
     require(value, code, "Evidence rejected: " + code)
 
 
+def verify_spans(recorded, replayed):
+    """Permit rounding differences from BLAS, never changes to labels or clock ticks."""
+    check(len(recorded) == len(replayed), "span-count")
+    for saved, live in zip(recorded, replayed, strict=True):
+        value = saved["confidence"]
+        check(
+            type(value) is float and 0 <= value <= 1 and abs(value - live["confidence"]) <= 1e-12,
+            "confidence",
+        )
+        check(encode(saved) == encode({**live, "confidence": value}), "span-replay")
+
+
 def verify_record(data, annotation, archive, locale, receipt):
     with ZipFile(BytesIO(archive)) as z:
         check(
@@ -51,7 +63,9 @@ def verify_record(data, annotation, archive, locale, receipt):
     check(
         [[s["start"], s["end"], s["reason"]] for s in obs["issues"]] == [annotation["issue"]], "gap"
     )
-    check(obs == decode(data, obs["locale"]), "decode")
+    replayed = decode(data, obs["locale"])
+    verify_spans(obs["spans"], replayed["spans"])
+    check(encode(obs) == encode({**replayed, "spans": obs["spans"]}), "decode")
     cues = state["cues"]
     expected = (
         [dict(start=0, end=2000, text=annotation["corrected"][locale], locale=locale)]
@@ -231,12 +245,15 @@ def verify(out):
         check(row["clock"] == case["expected"] == [[f.start, f.end] for f in frames(raw)], "clock")
         check(row["issues"] == case["issues"] and row["status"] == "uncertain", "framing")
         obs = decode(raw, "en-US")
-        check(obs["spans"] == row["spans"] and obs["status"] == "uncertain", "clock-replay")
+        verify_spans(row["spans"], obs["spans"])
+        check(obs["status"] == "uncertain", "clock-replay")
         for span in obs["spans"]:
             check(all(span["end"] <= a or span["start"] >= b for a, b, _ in case["issues"]), "span")
     long = extended()
     check(report["extended"]["elapsed_us"] > 0, "duration")
     long["elapsed_us"] = report["extended"]["elapsed_us"]
+    verify_spans(report["extended"]["spans"], long["spans"])
+    long["spans"] = report["extended"]["spans"]
     check(report["extended"] == long, "extended")
     replay(out)
     return {
