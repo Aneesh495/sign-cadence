@@ -16,6 +16,7 @@ jobs:
       - run: python -m pip install uv==0.12.17
       - run: sudo apt-get update -qq && sudo apt-get install -y espeak-ng
       - run: make bootstrap test acceptance
+      - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: make release DEST="$RUNNER_TEMP/release"
       - name: Stage assets against the tested tag
         env:

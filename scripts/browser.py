@@ -44,6 +44,7 @@ def run(models, executable, output):
                 page.locator(".issue").click()
                 expect(page.locator("#quality")).to_have_text("occluded")
                 page.locator("textarea").fill("They do not need help.")
+                page.locator(".end").fill("2000")
                 click("edit")
                 expect(page.locator("#revision")).to_have_text("Revision 1")
                 expect(page.locator("#speak")).to_be_disabled()
@@ -51,6 +52,8 @@ def run(models, executable, output):
                 expect(page.locator("#speak")).to_be_enabled()
                 click("speak")
                 expect(page.locator("#audio")).to_be_visible()
+                expect(page.locator("#audioStatus")).to_have_text("Generated")
+                expect(page.locator("#quality")).to_have_text("occluded")
                 if output:
                     page.screenshot(path=str(output / "studio.png"), full_page=True)
                 with page.expect_download() as pending:

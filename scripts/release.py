@@ -6,7 +6,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 from cadence.io import read, sha, encode, create
-from cadence.verify import verify
+from cadence.verify import verify, verify_record
+from cadence.acceptance import ANNOTATION
+from cadence.io import parse
+from scripts.browser import run as browser_run
 from cadence.controls import control
 from cadence.errors import require
 from cadence.acceptance import ROOT
@@ -51,11 +54,31 @@ def build(evidence, destination):
             "package",
             "Missing permission gate.",
         )
+    with TemporaryDirectory() as temp:
+        browser_run(None, None, Path(temp))
+        archive = read(Path(temp) / "browser.zip")
+        with ZipFile(Path(temp) / "browser.zip") as z:
+            receipt = parse(z.read("review.json"))["receipt"]
+        verify_record(
+            read(evidence / "probe.mkv"), parse(read(ANNOTATION)), archive, "en-US", receipt
+        )
+        screenshot = read(Path(temp) / "studio.png")
     with ZipFile(destination / "evidence.zip", "w", compression=ZIP_DEFLATED) as z:
+        z.writestr("browser.zip", archive)
+        z.writestr("studio.png", screenshot)
         for path in sorted(evidence.iterdir()):
             z.write(path, path.name)
         z.writestr(
-            "verification.json", encode({**result, **controls, "wheel_sha256": sha(read(wheel))})
+            "verification.json",
+            encode(
+                {
+                    **result,
+                    **controls,
+                    "wheel_sha256": sha(read(wheel)),
+                    "browser_sha256": sha(archive),
+                    "screenshot_sha256": sha(screenshot),
+                }
+            ),
         )
     create(destination / "release-notes.md", read(ROOT / "docs/preview.md"))
     create(destination / "requirements.txt", read(ROOT / "requirements.txt"))
