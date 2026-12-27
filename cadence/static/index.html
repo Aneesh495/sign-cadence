@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="session" content="SESSION_TOKEN">
+<title>Sign Cadence | Review studio</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Sign Cadence</div>
+  <div class="local"><b></b>Local research lab</div>
+  <button id="vaultBtn" class="quiet">Saved reviews</button>
+</header>
+<main>
+  <section class="intro">
+    <div><h1>Review studio</h1><p>ASL video · Experimental captions · Human-confirmed speech</p></div>
+    <label class="target">Target language<select id="locale"><option value="en-US">English (US)</option><option value="es-ES">Español (España)</option><option value="fr-FR">Français (France)</option></select></label>
+  </section>
+  <div class="panels">
+    <section class="source">
+      <div class="row head"><h2>Source video</h2><span id="sourceLabel">Synthetic probe</span></div>
+      <div class="screen">
+        <img id="preview" alt="Generated figure with colored hand markers">
+        <video id="video" muted playsinline hidden aria-label="Source recording"></video>
+        <canvas id="canvas" hidden></canvas>
+        <div class="overlay"><span id="clock">00:00.000</span><span id="quality">Ready</span></div>
+      </div>
+      <div class="transport">
+        <button id="play" class="quiet" disabled>Play</button>
+        <input id="seek" type="range" min="0" max="1" value="0" aria-label="Source position" disabled>
+        <span id="duration">00:00.000</span>
+      </div>
+      <div class="timeline" id="timeline" aria-label="Timed observations"></div>
+      <div class="sourceActions">
+        <button id="sample" class="primary">Run sample</button>
+        <button id="file">Open video</button>
+        <input id="picker" type="file" accept="video/mp4,video/webm,video/x-matroska" hidden>
+        <button id="camera">Camera</button>
+        <button id="pause" hidden>Pause</button><button id="finish" hidden>Finish</button>
+        <button id="clear" hidden>Clear</button>
+      </div>
+      <p id="hint">The sample uses artificial motion symbols. Camera and file capture require local landmark models.</p>
+    </section>
+    <section class="review">
+      <div class="row head"><h2>Caption review</h2><span id="status" role="status">Waiting for video</span></div>
+      <div class="reading">
+        <div class="label">Model output</div>
+        <p id="output" aria-live="polite">Start with the sample or open a clip.</p>
+        <div id="reason"></div>
+        <div id="spans" aria-label="Source spans"></div>
+      </div>
+      <div class="editor">
+        <div class="row"><h3>Reviewed text</h3><span id="revision">No revision</span></div>
+        <div id="cues"></div>
+        <div class="row actions">
+          <button id="add" class="quiet" disabled>+ Add cue</button>
+          <button id="edit" disabled>Save revision</button>
+          <button id="confirm" class="primary" disabled>Confirm text</button>
+        </div>
+      </div>
+      <div class="speech">
+        <div class="row"><h3>Speech</h3><span id="audioStatus">Locked</span></div>
+        <audio id="audio" controls hidden aria-label="Confirmed speech"></audio>
+        <div class="row actions">
+          <button id="speak" disabled>Generate speech</button>
+          <button id="export" disabled>Export ZIP</button>
+          <button id="retain" disabled>Save encrypted</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p id="notice" role="alert"></p>
+  <section class="history"><div class="row"><h2>Decoding history</h2><span id="counts">No frames</span></div>
+  <ol id="history"></ol></section>
+  <footer>Research preview · No clinical, legal or interpreter-grade validation</footer>
+</main>
+<dialog id="consentDialog">
+  <h2>Recording permission</h2>
+  <p>Review this clip locally. Choose only the uses the signer has approved.</p>
+  <label><input type="checkbox" id="reviewPermission"> The signer permits this recording and review.</label>
+  <label><input type="checkbox" id="speechPermission"> Generate speech after confirmation</label>
+  <label><input type="checkbox" id="exportPermission"> Export captions and approved audio</label>
+  <label><input type="checkbox" id="retainPermission"> Retain encrypted review text</label>
+  <div class="actions"><button id="cancelConsent">Cancel</button><button id="start" class="primary" disabled>Continue</button></div>
+</dialog>
+<dialog id="vaultDialog">
+  <h2>Encrypted reviews</h2>
+  <p>Use the record ID and passphrase to inspect or delete a saved review. Expired records are removed on server startup or purge.</p>
+  <label>Record ID<input id="record" autocomplete="off"></label>
+  <label>Passphrase<input id="password" type="password" autocomplete="off" minlength="12" maxlength="256"></label>
+  <label id="expiry">Retention hours<input type="number" min="1" max="168" id="hours" value="24"></label>
+  <pre id="stored" aria-live="polite"></pre>
+  <div class="actions">
+    <button id="closeVault">Close</button><button id="delete">Delete</button>
+    <button id="open">Inspect</button><button id="save" class="primary">Encrypt and save</button>
+  </div>
+</dialog>
+<template id="cue">
+  <div class="cue">
+    <textarea aria-label="Caption text" placeholder="Write a corrected caption" rows="2" maxlength="300"></textarea>
+    <div class="timing">
+      <label>Start (ms)<input type="number" min="0" step="1" class="start"></label>
+      <label>End (ms)<input type="number" min="1" step="1" class="end"></label>
+      <label>Language<select class="locale"><option value="en-US">English</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option></select></label>
+      <button class="remove quiet" aria-label="Remove cue">×</button>
+    </div>
+  </div>
+</template>
+</body>
+</html>

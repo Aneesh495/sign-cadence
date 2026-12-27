@@ -23,7 +23,12 @@ from .limits import MAX_BYTES
 
 STATIC = Path(__file__).with_name("static")
 TTL = 900
-CONTENT = {"/": "text/html; charset=utf-8", "/app.js": "text/javascript", "/style.css": "text/css"}
+CONTENT = {
+    "/poster.png": "image/png",
+    "/": "text/html; charset=utf-8",
+    "/app.js": "text/javascript",
+    "/style.css": "text/css",
+}
 
 
 class Session:
@@ -86,7 +91,7 @@ class Session:
             if name == "delete":
                 if self.record == options["record"]:
                     self.clear()
-                return {"status": "deleted"}
+                return {"status": "deleted", "cleared": self.review is None}
             return state
         require(self.review, "review", "Choose a recording first.")
         r = self.review
