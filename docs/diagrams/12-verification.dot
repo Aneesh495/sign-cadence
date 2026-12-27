@@ -1,0 +1,11 @@
+digraph cadence {
+  graph [rankdir=LR, bgcolor="transparent", pad="0.2", nodesep="0.3", ranksep="0.32"];
+  node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=11, color="#41776e", fontcolor="#172b37", fillcolor="#e0f3ee", margin="0.13,0.10"];
+  edge [color="#41776e", arrowsize=0.7];
+  n0 [label="Source and inputs"];
+  n1 [label="Checkpoint replay"];
+  n2 [label="Independent checks"];
+  n3 [label="Rehashed controls"];
+  n4 [label="Preview release"];
+  n0 -> n1 -> n2 -> n3 -> n4;
+}
