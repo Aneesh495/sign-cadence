@@ -10,15 +10,14 @@ uv pip install --no-deps sign_cadence-*.whl
 .venv/bin/cadence inspect --probe test.mkv
 ```
 
-The [release builder](../../scripts/release.py) performs an independent wheel install and tests a missing-consent response. To replay training evidence use a clean checkout of the tag, then extract the evidence archive into a new directory. Move the packaged browser capture and verification summary outside the replay input directory first.
+The [release builder](../../scripts/release.py) performs an independent wheel install and tests a missing-consent response. To replay training evidence use a clean checkout of the tag, then extract the evidence archive into a new directory. The verifier also checks the packaged browser export and screenshot hash.
 
 ```sh
-git clone --branch v0.1.0-preview.1 https://github.com/Aneesh495/sign-cadence.git
+git clone --branch v0.1.0-preview.2 https://github.com/Aneesh495/sign-cadence.git
 cd sign-cadence
 make bootstrap test
 mkdir -p .local/replay
 unzip ../evidence.zip -d .local/replay
-mv .local/replay/verification.json .local/replay/browser.zip .local/replay/studio.png .local/
 make verify OUT=.local/replay
 ```
 

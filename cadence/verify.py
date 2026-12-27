@@ -213,11 +213,12 @@ def replay(out):
 
 def verify(out):
     files = parse(read(out / "sha256.json"))
-    check(
-        files
-        == {p.name: sha(read(p)) for p in out.iterdir() if p.is_file() and p.name != "sha256.json"},
-        "inventory",
-    )
+    observed = {
+        p.name: sha(read(p)) for p in out.iterdir() if p.is_file() and p.name != "sha256.json"
+    }
+    extra = set(observed) - set(files)
+    check(extra in (set(), {"browser.zip", "studio.png", "verification.json"}), "package")
+    check(files == {name: v for name, v in observed.items() if name not in extra}, "inventory")
     report = parse(read(out / "acceptance.json"))
     check(report["version"] == 1 and report["scope"] == "generated probes only", "schema")
     check(report["source"] == revision(), "revision")
@@ -230,6 +231,19 @@ def verify(out):
         verify_record(
             data, annotation, read(out / (locale + ".zip")), locale, demo["matrix"][locale]
         )
+    if extra:
+        packaging = parse(read(out / "verification.json"))
+        check(
+            packaging["commit"] == report["source"]["commit"]
+            and packaging["verified"] is True
+            and packaging["browser_sha256"] == observed["browser.zip"]
+            and packaging["screenshot_sha256"] == observed["studio.png"],
+            "package",
+        )
+        raw = read(out / "browser.zip")
+        with ZipFile(BytesIO(raw)) as z:
+            receipt = parse(z.read("review.json"))["receipt"]
+        verify_record(data, annotation, raw, "en-US", receipt)
     mixed = read(out / "mixed.zip")
     with ZipFile(BytesIO(mixed)) as z:
         receipt = parse(z.read("review.json"))["receipt"]

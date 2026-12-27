@@ -4,6 +4,10 @@ The wheel contains the review studio, CLI and a model for generated motion probe
 
 This preview includes generated training and replay evidence, a timed occlusion, corrected captions, English, Spanish and French speech and a mixed-language example. Speech requires a confirmed revision. The downloadable evidence contains no real signer footage.
 
+## Preview 2
+
+The original Linux evidence produced a confidence difference of 3 × 10⁻¹⁶ during macOS replay. The new verifier accepts absolute differences up to 10⁻¹² for confidence only. Labels, timestamps, corrections, hashes and all other fields still require exact agreement. It also checks the browser export and screenshot directly in the unpacked evidence.
+
 ## Open work
 
 - G01 needs independent timed real captures and signer isolation checks.
