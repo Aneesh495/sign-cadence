@@ -19,7 +19,7 @@ cadence = "cadence.cli:main"
 packages = ["cadence"]
 
 [tool.setuptools.package-data]
-cadence = ["static/*", "*.json", "weights/*.npz"]
+cadence = ["static/*", "*.json", "weights/*.npz", "weights/*.json"]
 
 [tool.ruff]
 line-length = 100

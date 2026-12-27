@@ -10,8 +10,8 @@ class VideoTests(unittest.TestCase):
     def test_vfr(self):
         decoded = list(frames(clip()))
         self.assertEqual([f.start for f in decoded[:5]], [0, 40, 100, 150, 190])
-        self.assertEqual(len(decoded), 39)
-        self.assertEqual(decoded[-1].end, 2050)
+        self.assertEqual(len(decoded), 40)
+        self.assertEqual(decoded[-1].end, 2150)
 
     def test_hidden(self):
         rows = reference(clip())

@@ -3,6 +3,7 @@
   "license": "CC-BY-NC-4.0",
   "revision": "cfe9b6482aa34d6f6bda1974a7b7cae822c16613",
   "origin": "https://how2sign.github.io/",
+  "metadata_sha256": "aea6438dcc61ed45c1a5270afb169eac4c3abe902a530ed78c47923d587a8348",
   "clips": [
     {
       "url": "https://huggingface.co/datasets/martinctl/how2sign-asl-clips/resolve/cfe9b6482aa34d6f6bda1974a7b7cae822c16613/clips/train/--7E2sU6zP4_12-5-rgb_front.mp4",

@@ -1,0 +1,129 @@
+"""One decoder per recording. Uncertainty stays on the timeline after recovery."""
+
+from dataclasses import asdict
+from pathlib import Path
+import numpy as np
+from .beam import Beam
+from .boundary import refine
+from .corpus import VOCAB
+from .errors import require
+from .features import Motion, probe, PROBE_SIZE
+from .io import read, sha, parse
+from .language import translate, LOCALES
+from .limits import MAX_FRAMES, MAX_MS
+from .model import Encoder
+from .video import frames
+
+ASSETS = Path(__file__).with_name("weights")
+DEMO_SHA = "7e4eff2044be492a6c86e59168eb75228d0769154299e3df0a43de62df34d393"
+BOUNDARY_SHA = "8aaee18e738a95aae16306227529e60b7c1664b2cccc3c7f99d88af440296a14"
+
+
+def demo_model():
+    data = read(ASSETS / "continuous-landmark-17.npz")
+    edges = read(ASSETS / "continuous-landmark-boundary.json")
+    require(sha(data) == DEMO_SHA and sha(edges) == BOUNDARY_SHA, "model", "Probe weights changed.")
+    return Encoder.load(data, 2 * PROBE_SIZE, len(VOCAB)), np.array(parse(edges))
+
+
+class Stream:
+    def __init__(self, locale, detector=None, model=None, words=None):
+        require(locale in LOCALES, "locale", "Unsupported locale.")
+        self.locale = locale
+        self.probe = detector is None
+        self.observe = (lambda frame: probe(frame.rgb)) if self.probe else detector.observe
+        self.model, self.edges = demo_model() if self.probe else (model, None)
+        self.vocab = VOCAB if self.probe else words
+        self.motion = Motion()
+        self.clock = []
+        self.vectors = []
+        self.issues = []
+        self.history = []
+        self.sealed = []
+        self.active = ()
+        self.last = -1
+        self.restart()
+
+    def restart(self):
+        self.sealed.extend(self.active)
+        self.active = ()
+        self.state = None
+        self.beam = Beam()
+
+    def issue(self, start, end, quality):
+        if self.issues and self.issues[-1]["end"] == start and self.issues[-1]["reason"] == quality:
+            self.issues[-1]["end"] = end
+        else:
+            self.issues.append({"start": start, "end": end, "reason": quality})
+
+    def push(self, frame):
+        require(
+            len(self.clock) < MAX_FRAMES and 0 <= frame.start < frame.end <= MAX_MS,
+            "limit",
+            "Capture limit exceeded.",
+        )
+        if self.clock:
+            prior = self.clock[-1][1]
+            require(prior <= frame.start, "clock", "Overlapping capture.")
+            if prior < frame.start:
+                self.issue(prior, frame.start, "gap")
+                self.restart()
+        obs = self.observe(frame)
+        vector = self.motion.push(frame, obs)
+        self.vectors.append(vector)
+        self.clock.append((frame.start, frame.end, obs.quality))
+        if obs.quality != "clear":
+            self.issue(frame.start, frame.end, obs.quality)
+            self.restart()
+        elif self.model is not None:
+            self.state, scores = self.model.step(vector, self.state)
+            self.active = self.beam.push(scores, frame.start, frame.end)
+            require(len(self.active) + len(self.sealed) <= 256, "limit", "Too many symbols.")
+        if frame.end - self.last >= 120 or obs.quality != "clear":
+            self.publish(frame.end)
+
+    def publish(self, at):
+        hits = (*self.sealed, *self.active)
+        tokens = [self.vocab[h.symbol] for h in hits]
+        if not self.history or self.history[-1]["symbols"] != tokens:
+            self.history.append({"at": at, "symbols": tokens})
+        self.last = at
+
+    def result(self):
+        require(self.clock, "empty", "No frames received.")
+        end = self.clock[-1][1]
+        self.publish(end)
+        hits = (*self.sealed, *self.active)
+        if hits and self.edges is not None:
+            hits = refine(hits, self.clock, np.array(self.vectors), self.edges)
+        tokens = [self.vocab[h.symbol] for h in hits]
+        meaning = translate(tokens, self.locale) if self.probe else None
+        text = meaning.text if self.probe else " ".join(tokens)
+        reasons = sorted({issue["reason"] for issue in self.issues})
+        if not self.model:
+            reasons.append("no-authorized-model")
+        elif not hits or (meaning and not meaning.complete):
+            reasons.append("unsupported-sequence")
+        if hits and min(h.confidence for h in hits) < 0.65:
+            reasons.append("low-confidence")
+        return {
+            "version": 1,
+            "source": "synthetic" if self.probe else "capture",
+            "locale": self.locale,
+            "frames": len(self.clock),
+            "end": end,
+            "text": text,
+            "spans": [{**asdict(h), "label": self.vocab[h.symbol]} for h in hits],
+            "issues": self.issues,
+            "reasons": reasons,
+            "history": self.history,
+            "meaning": asdict(meaning) if meaning else None,
+            "status": "uncertain" if reasons else "provisional",
+        }
+
+
+def decode(data, locale, detector=None, model=None, words=None):
+    stream = Stream(locale, detector, model, words)
+    for frame in frames(data):
+        stream.push(frame)
+    return stream.result()

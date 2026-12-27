@@ -42,8 +42,6 @@ def picture(token, phase, *, hidden=False, offset=(0, 0), scale=1.0, sway=0):
             [at(head + side * 5, brow), at(head + side * 13, brow - 1)], fill="#422a2b", width=2
         )
     draw.line([at(head - 6, 59), at(head + 6, 59)], fill="#6f4141", width=2)
-    for x in (88, 152):
-        circle(x, 82, 4, "#b6dcff")
     x, y = TARGETS.get(token, (84, 151))
     x += round(phase * 8)
     for shoulder, elbow, palm, color in [
@@ -57,6 +55,8 @@ def picture(token, phase, *, hidden=False, offset=(0, 0), scale=1.0, sway=0):
         if token in ("A", "B") and shoulder == 88:
             for finger in range(1 if token == "A" else 4):
                 circle(x - 5 + finger * 4, y - 10, 2, color)
+    for x in (88, 152):
+        circle(x, 82, 4, "#b6dcff")
     if hidden:
         draw.rectangle([at(130, 105), at(194, 166)], fill="#586479")
     return image
@@ -84,5 +84,7 @@ def clip(tokens=DEMO, occlude=True):
             idle.pts, idle.time_base = pts, Fraction(1, 1000)
             container.mux(stream.encode(idle))
             pts += 100
+        idle.pts = pts
+        container.mux(stream.encode(idle))
         container.mux(stream.encode())
     return buffer.getvalue()
