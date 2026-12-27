@@ -19,6 +19,8 @@ from .speech import MAC, LINUX
 from .fixture import clip
 from .stream import decode
 from .captions import vtt
+from .stress import ANNOTATIONS, render
+from .video import frames
 
 
 def check(value, code):
@@ -218,6 +220,20 @@ def verify(out):
     with ZipFile(BytesIO(mixed)) as z:
         receipt = parse(z.read("review.json"))["receipt"]
     verify_record(data, annotation, mixed, "mixed", receipt)
+    cases = parse(read(ANNOTATIONS))["cases"]
+    check(len(report["clock"]) == len(cases), "clock-coverage")
+    for case, row in zip(cases, report["clock"], strict=True):
+        raw = read(out / (case["name"] + ".mkv"))
+        check(
+            row["name"] == case["name"] and sha(raw) == row["sha256"] and raw == render(case),
+            "clock-input",
+        )
+        check(row["clock"] == case["expected"] == [[f.start, f.end] for f in frames(raw)], "clock")
+        check(row["issues"] == case["issues"] and row["status"] == "uncertain", "framing")
+        obs = decode(raw, "en-US")
+        check(obs["spans"] == row["spans"] and obs["status"] == "uncertain", "clock-replay")
+        for span in obs["spans"]:
+            check(all(span["end"] <= a or span["start"] >= b for a, b, _ in case["issues"]), "span")
     long = extended()
     check(report["extended"]["elapsed_us"] > 0, "duration")
     long["elapsed_us"] = report["extended"]["elapsed_us"]

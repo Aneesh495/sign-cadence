@@ -15,6 +15,7 @@ from .vault import Vault
 from .errors import require
 from .export import bundle
 from .limits import storage
+from .stress import run as stress
 
 ROOT = Path(__file__).resolve().parent.parent
 ANNOTATION = ROOT / "research/annotation.json"
@@ -117,6 +118,7 @@ def run(out):
         "source": source,
         "scope": "generated probes only",
         "demo": demonstration(out),
+        "clock": stress(out),
         "extended": extended(),
         "runtime": {"python": sys.version.split()[0], "platform": sys.platform},
     }
