@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 from cadence.server import Server
 from cadence.vault import Vault
 from cadence.fixture import clip
-from cadence.io import parse, sha, encode, create
+from cadence.io import parse, sha, create
 from cadence.speech import pcm
 
 
@@ -34,8 +34,13 @@ def run(models, executable, output):
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(server.origin)
-                click = lambda key: page.locator("#" + key).click()
-                text = lambda key: page.locator("#" + key).inner_text()
+
+                def click(key):
+                    return page.locator("#" + key).click()
+
+                def text(key):
+                    return page.locator("#" + key).inner_text()
+
                 click("sample")
                 expect(page.locator("#status")).to_have_text("Uncertain")
                 expect(page.locator("#speak")).to_be_disabled()

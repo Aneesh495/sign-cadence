@@ -1,0 +1,68 @@
+"""Package a verified clean checkout. Publication is handled by the tagged workflow."""
+
+from pathlib import Path
+import sys
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZIP_DEFLATED
+from cadence.io import read, sha, encode, create
+from cadence.verify import verify
+from cadence.controls import control
+from cadence.errors import require
+from cadence.acceptance import ROOT
+
+
+def build(evidence, destination):
+    result = verify(evidence)
+    controls = control(evidence)
+    destination.mkdir(exist_ok=False)
+    subprocess.run(
+        [sys.executable, "-m", "build", "--no-isolation", "--wheel", "--outdir", str(destination)],
+        check=True,
+        cwd=ROOT,
+    )
+    (wheel,) = destination.glob("*.whl")
+    with TemporaryDirectory() as tmp:
+        env = Path(tmp) / "venv"
+        subprocess.run(["uv", "venv", "--python", sys.executable, str(env)], check=True)
+        python = env / "bin/python"
+        subprocess.run(
+            [
+                "uv",
+                "pip",
+                "sync",
+                "--python",
+                str(python),
+                "--require-hashes",
+                str(ROOT / "requirements.txt"),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            ["uv", "pip", "install", "--python", str(python), "--no-deps", str(wheel)], check=True
+        )
+        command = env / "bin/cadence"
+        subprocess.run([command, "demo", "probe.mkv"], cwd=tmp, check=True)
+        result_json = subprocess.check_output([command, "inspect", "--probe", "probe.mkv"], cwd=tmp)
+        require(b'"occluded"' in result_json, "package", "Uncertainty missing.")
+        bad = subprocess.run([command, "inspect", "probe.mkv"], cwd=tmp, capture_output=True)
+        require(
+            bad.returncode == 2 and b'"consent"' in bad.stderr,
+            "package",
+            "Missing permission gate.",
+        )
+    with ZipFile(destination / "evidence.zip", "w", compression=ZIP_DEFLATED) as z:
+        for path in sorted(evidence.iterdir()):
+            z.write(path, path.name)
+        z.writestr(
+            "verification.json", encode({**result, **controls, "wheel_sha256": sha(read(wheel))})
+        )
+    create(destination / "release-notes.md", read(ROOT / "docs/preview.md"))
+    create(destination / "requirements.txt", read(ROOT / "requirements.txt"))
+    names = sorted(destination.iterdir())
+    manifest = "".join(sha(read(p)) + "  " + p.name + "\n" for p in names)
+    create(destination / "SHA256SUMS", manifest.encode())
+
+
+if __name__ == "__main__":
+    build(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
