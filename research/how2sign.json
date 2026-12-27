@@ -1,0 +1,20 @@
+{
+  "source": "How2Sign, Duarte et al., CVPR 2021",
+  "license": "CC-BY-NC-4.0",
+  "revision": "cfe9b6482aa34d6f6bda1974a7b7cae822c16613",
+  "origin": "https://how2sign.github.io/",
+  "clips": [
+    {
+      "url": "https://huggingface.co/datasets/martinctl/how2sign-asl-clips/resolve/cfe9b6482aa34d6f6bda1974a7b7cae822c16613/clips/train/--7E2sU6zP4_12-5-rgb_front.mp4",
+      "sha256": "0a3a12ae4f342e5dfc947978d2a8f1991bbc495d47c11b0be67b493e7b4a1b08"
+    },
+    {
+      "url": "https://huggingface.co/datasets/martinctl/how2sign-asl-clips/resolve/cfe9b6482aa34d6f6bda1974a7b7cae822c16613/clips/train/--8pSDeC-fg_1-5-rgb_front.mp4",
+      "sha256": "24fcc2d051e725039ed84cee454ceb4bb1c79a1c487e247dfdc060fc1d12c59f"
+    },
+    {
+      "url": "https://huggingface.co/datasets/martinctl/how2sign-asl-clips/resolve/cfe9b6482aa34d6f6bda1974a7b7cae822c16613/clips/train/--dANj_01AU_0-5-rgb_front.mp4",
+      "sha256": "d00e695e46c2d09a8b866333b9039476c58f04ebfbec72a0d6d6b9a332dea6c1"
+    }
+  ]
+}
