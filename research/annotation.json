@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "scope": "synthetic probe",
+  "duration_ms": 2150,
+  "frames": 40,
+  "referent": "LEFT",
+  "negative": true,
+  "labels": [
+    [
+      0,
+      600,
+      "LEFT"
+    ],
+    [
+      700,
+      890,
+      "NOT"
+    ],
+    [
+      1040,
+      1300,
+      "NOT"
+    ],
+    [
+      1400,
+      2000,
+      "HELP"
+    ]
+  ],
+  "issue": [
+    890,
+    1040,
+    "occluded"
+  ],
+  "corrected": {
+    "en-US": "They do not need help.",
+    "es-ES": "Esa persona no necesita ayuda.",
+    "fr-FR": "Cette personne n’a pas besoin d’aide."
+  }
+}
