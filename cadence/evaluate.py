@@ -13,7 +13,6 @@ from .boundary import fit, refine
 from .metrics import align, changes, summarize
 from .model import train
 from .io import encode, create, sha
-from .errors import require
 
 SEEDS = (17, 43, 109)
 EPOCHS = 8

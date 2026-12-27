@@ -113,8 +113,9 @@ function observe(result) {
   label("counts",result.frames + " frames · " + result.history.length + " updates");
   label("duration",time(result.end));
   $("seek").max = result.end - 1;
-  const last = result.issues.at(-1);
-  label("quality",last && last.end === result.end ? last.reason : "Visible");
+  const position = capturing ? result.end - 1 : Number($("seek").value);
+  const issue = result.issues.find(x => x.start <= position && x.end > position);
+  label("quality",issue ? issue.reason : "Visible");
   $("spans").replaceChildren();
   $("timeline").replaceChildren();
   $("history").replaceChildren();

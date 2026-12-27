@@ -66,6 +66,7 @@ def clip(tokens=DEMO, occlude=True):
     """Lossless VFR probe with a deliberate interruption inside the negation."""
     buffer = BytesIO()
     with av.open(buffer, "w", format="matroska") as container:
+        container.flags |= av.container.Flags.bitexact.value
         stream = container.add_stream("ffv1", rate=20)
         stream.width, stream.height, stream.pix_fmt = 240, 180, "bgr0"
         stream.time_base = stream.codec_context.time_base = Fraction(1, 1000)

@@ -1,6 +1,5 @@
 """Loopback-only browser interface. Every page gets a distinct ephemeral capability."""
 
-from contextlib import ExitStack
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 import secrets
@@ -213,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(encode(result))
         except Fault as exc:
             self.reply(encode(exc.status()), status=400)
-        except (KeyError, TypeError, ValueError, OSError) as exc:
+        except (KeyError, TypeError, ValueError, OSError):
             self.reply(
                 encode({"error": "request", "detail": "Invalid request or unavailable input."}),
                 status=400,

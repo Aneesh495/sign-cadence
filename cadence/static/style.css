@@ -46,6 +46,7 @@ p,footer,.label,.row span,.target,#duration, #clock { color:var(--muted); font-s
 .transport { margin:10px 0; }
 input[type=range] { flex:1; accent-color:var(--teal); min-width:30px; }
 #duration { font-variant-numeric:tabular-nums; }
+#clock { color:white; }
 button,select,input,textarea { font:inherit; color:inherit; border:1px solid #bfcfcd; border-radius:8px; background:white; padding:9px 12px; }
 button { cursor:pointer; font-weight:600; font-size:14px; min-height:40px; }
 button:hover:not(:disabled) { background:#e7f3ef; color:#005447; }
