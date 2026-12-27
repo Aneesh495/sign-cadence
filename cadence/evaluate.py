@@ -9,6 +9,7 @@ import numpy as np
 
 from .corpus import PATHS, TASKS, VOCAB, generate, features
 from .beam import Beam
+from .boundary import fit, refine
 from .metrics import align, changes, summarize
 from .model import train
 from .io import encode, create, sha
@@ -18,7 +19,7 @@ SEEDS = (17, 43, 109)
 EPOCHS = 8
 
 
-def score(case, sample, clock, model=None, centers=None):
+def score(case, sample, clock, model=None, centers=None, boundary=None):
     beam = Beam()
     prior = ()
     changes_count = updates = 0
@@ -38,6 +39,8 @@ def score(case, sample, clock, model=None, centers=None):
             updates += 1
             prior = current
         durations.append((perf_counter_ns() - tick) // 1000)
+    if boundary is not None:
+        hits = refine(hits, clock, sample.features, boundary)
     match = align(sample.target, prior)
     deltas = []
     for edit in match:
@@ -95,6 +98,8 @@ def campaign(out):
                 samples, clock = features_by_id[case.row["id"]]
                 splits[case.row["split"]].append((case, samples[path], clock))
             inputs = [sample for _, sample, _ in splits["train"]]
+            boundary = fit(inputs)
+            create(out / f"{task}-{path}-boundary.json", encode(boundary.tolist()))
             for seed in (None, *SEEDS):
                 entry = {"task": task, "path": path, "manifest": sha(encode(manifest))}
                 options = {}
@@ -104,6 +109,7 @@ def campaign(out):
                 else:
                     model, trace = train(inputs, len(VOCAB), seed, epochs=EPOCHS)
                     options["model"] = model
+                    options["boundary"] = boundary
                     entry.update(method="ctc", training=trace, checkpoint=sha(model.save()))
                     create(out / f"{task}-{path}-{seed}.npz", model.save())
                 entry["rows"] = [score(*record, **options) for record in splits["test"]]
