@@ -77,6 +77,23 @@ def geometry(pose, face, hands):
     return Observation(values, quality, count, bool(face), True)
 
 
+def face_region(rgb, pose):
+    height, width = rgb.shape[:2]
+    nose, left, right = xyz(pose, (0, 11, 12))
+    radius = int(np.linalg.norm((left - right)[:2] * [width, height]) * 0.65)
+    radius = max(60, min(radius, height // 2))
+    x, y = np.round(nose[:2] * [width, height]).astype(int)
+    x0 = max(0, min(width - 1, x - radius))
+    y0 = max(0, min(height - 1, y - radius))
+    x1 = min(width, max(x0 + 1, x + radius))
+    y1 = min(height, max(y0 + 1, y + radius))
+
+    def unproject(u, v, z):
+        return ((x0 + u * (x1 - x0)) / width, (y0 + v * (y1 - y0)) / height, z * (x1 - x0) / width)
+
+    return rgb[y0:y1, x0:x1], unproject
+
+
 class Landmarks:
     def __init__(self, directory: Path):
         self.assets = weights(directory)
@@ -90,10 +107,10 @@ class Landmarks:
         self.mp = mp
         v = mp.tasks.vision
 
-        def open_task(kind, name, **options):
+        def open_task(kind, name, mode=v.RunningMode.VIDEO, **options):
             settings = kind[0](
                 base_options=mp.tasks.BaseOptions(model_asset_buffer=self.assets[name]),
-                running_mode=v.RunningMode.VIDEO,
+                running_mode=mode,
                 **options,
             )
             return self.stack.enter_context(kind[1].create_from_options(settings))
@@ -103,7 +120,10 @@ class Landmarks:
                 (v.PoseLandmarkerOptions, v.PoseLandmarker), "pose_landmarker_lite", num_poses=2
             )
             self.face = open_task(
-                (v.FaceLandmarkerOptions, v.FaceLandmarker), "face_landmarker", num_faces=2
+                (v.FaceLandmarkerOptions, v.FaceLandmarker),
+                "face_landmarker",
+                num_faces=2,
+                mode=v.RunningMode.IMAGE,
             )
             self.hand = open_task(
                 (v.HandLandmarkerOptions, v.HandLandmarker), "hand_landmarker", num_hands=2
@@ -119,7 +139,16 @@ class Landmarks:
             image_format=self.mp.ImageFormat.SRGB, data=np.ascontiguousarray(frame.rgb)
         )
         pose = self.pose.detect_for_video(image, frame.start).pose_landmarks
-        face = self.face.detect_for_video(image, frame.start).face_landmarks
+        face = []
+        if len(pose) == 1:
+            crop, transform = face_region(frame.rgb, pose[0])
+            region = self.mp.Image(
+                image_format=self.mp.ImageFormat.SRGB, data=np.ascontiguousarray(crop)
+            )
+            face = self.face.detect(region).face_landmarks
+            for landmarks in face:
+                for p in landmarks:
+                    p.x, p.y, p.z = transform(p.x, p.y, p.z)
         hands = self.hand.detect_for_video(image, frame.start).hand_landmarks
         if len(pose) > 1 or len(face) > 1:
             return Observation(np.zeros(SIZE), "multiple-people", 0, False, False)
