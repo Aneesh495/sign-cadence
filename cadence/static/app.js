@@ -112,7 +112,7 @@ function observe(result) {
   const gloss = reading?.label?.replace("thankyou","thank you");
   label("output",gloss ? "Possible sign · " + gloss + " (" + Math.round(reading.score*100) + "% model score)" : result.text || "No supported reading");
   label("reason",result.reasons.map(x => x.replaceAll("-"," ")).join(" · "));
-  label("counts",result.frames + " frames · " + (reading ? result.sampled_frames + " sampled" : result.history.length + " updates"));
+  label("counts",result.frames + " frames · " + (result.sampled_frames ? result.sampled_frames + " sampled" : result.history.length + " updates"));
   label("duration",time(result.end));
   $("seek").max = result.end - 1;
   const position = capturing ? result.end - 1 : Number($("seek").value);
@@ -163,6 +163,8 @@ async function seek(ms) {
   $("seek").value = at;
   label("clock",time(at));
   if (selected === "file") {
+    const issue = current.observation.issues.find(x => x.start <= at && x.end > at);
+    label("quality",issue ? issue.reason : "Visible");
     video.currentTime = at / 1000;
     return;
   }
@@ -203,7 +205,10 @@ $("play").onclick = () => {
 video.ontimeupdate = () => {
   if (selected === "file") {
     $("seek").value = Math.round(video.currentTime*1000);
-    label("clock",time(Number($("seek").value)));
+    const at = Number($("seek").value);
+    label("clock",time(at));
+    const issue = current?.observation.issues.find(x => x.start <= at && x.end > at);
+    label("quality",issue ? issue.reason : "Visible");
   }
 };
 video.onended = stopPlay;

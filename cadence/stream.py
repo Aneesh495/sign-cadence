@@ -1,6 +1,6 @@
 """One decoder per recording. Uncertainty stays on the timeline after recovery."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 import numpy as np
 from .beam import Beam
@@ -42,6 +42,7 @@ class Stream:
         self.sentence = Decoder(model) if isinstance(model, SentenceModel) else None
         self.samples = []
         self.next_sample = 0
+        self.sample_ends = {}
         self.frame_count = 0
         self.motion = Motion()
         self.clock = []
@@ -83,6 +84,8 @@ class Stream:
             elif (self.isolated or self.sentence) and frame.start < self.next_sample:
                 start, _, quality = self.clock[-1]
                 self.clock[-1] = (start, frame.end, quality)
+                if self.sentence:
+                    self.sample_ends[self.sample_end] = frame.end
                 if self.issues and self.issues[-1]["end"] == frame.start:
                     self.issues[-1]["end"] = frame.end
                 self.motion.end = frame.end
@@ -94,6 +97,8 @@ class Stream:
         if obs.quality != "clear":
             self.issue(frame.start, frame.end, obs.quality)
         if self.sentence:
+            self.sample_end = frame.end
+            self.sample_ends[frame.end] = frame.end
             self.sentence.push(frame.start, frame.end, obs.vector, obs.quality)
             self.next_sample = frame.start + SENTENCE_MS
             self.active = self.sentence.hits
@@ -139,6 +144,8 @@ class Stream:
         end = self.clock[-1][1]
         self.publish(end)
         hits = (*self.sealed, *self.active)
+        if self.sentence:
+            hits = [replace(h, end=self.sample_ends[h.end]) for h in hits]
         if hits and self.edges is not None:
             hits = refine(hits, self.clock, np.array(self.vectors), self.edges)
         tokens = [self.vocab[h.symbol] for h in hits]

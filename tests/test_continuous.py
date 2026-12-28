@@ -62,5 +62,6 @@ class Continuous(unittest.TestCase):
         self.assertIn("research-word-review", result["reasons"])
         self.assertIn("gap", result["reasons"])
         self.assertTrue(result["spans"])
+        self.assertEqual(result["spans"][0]["end"], 240)
         self.assertTrue(all(h["end"] <= 240 or h["start"] >= 800 for h in result["spans"]))
         self.assertFalse(Review(result, "a" * 64, Consent(True, True)).draft)

@@ -234,6 +234,33 @@ def check(directory=EVIDENCE, cache=None, weights=None):
     report = parse(read(directory / "report.json"))
     result = verify(manifest, report)
     result["rejected"] = controls(manifest, report)
+    if (directory / "demo.json").exists():
+        trial = parse(read(directory / "demo.json"))
+        require(
+            trial["version"] == 1
+            and trial["scope"] == "research-only"
+            and trial["checkpoint"] == report["checkpoint"],
+            "demo",
+            "Wrong checkpoint.",
+        )
+        refs = {row["id"]: row for row in report["test"]["ensemble"]["rows"]}
+        require(
+            len(trial["cli"]) == 6 and len({row["source"] for row in trial["cli"]}) == 6,
+            "demo",
+            "Incorrect file count.",
+        )
+        for row in (*trial["cli"], trial["browser"]):
+            require(
+                row["source"] in refs
+                and row["span_count"] == len(refs[row["source"]]["spans"])
+                and row["status"] == "uncertain"
+                and row["confirmed"] is False
+                and row["speech"] is False,
+                "demo",
+                "Wrong observation or approval.",
+            )
+        result["file_replays"] = 6
+        result["browser_replays"] = 1
     if cache and weights:
         result["replayed"] = replay(cache, weights, manifest, report)
     return result
