@@ -47,6 +47,8 @@ The result shows an experimental gloss or an abstention. The model score is a re
 
 ## What was measured
 
+On **real PopSign footage from eight held-out signers**, the bundled model gave 92 correct suggestions and abstained on 44 of 136 known-sign clips. It also mislabeled 6 of 43 unfamiliar clips. The 92 correct suggestions alone do not establish general ASL accuracy. See [the real-footage study](research/popsign.md) and run `make verify-real` to audit its evidence.
+
 The synthetic continuous landmark runs had zero symbol edits across 102 held-out symbols per seed, with 40–45 ms mean absolute matched boundary error. The same RGB runs had 26, 25 and 55 edits. The live decoder resets on occlusion and repeats a negation in the demonstration. This is why it withholds a complete caption.
 
 On three How2Sign clips, the best landmark run still made 22 word edits on 47 training words. Those clips were used for fitting only. There is no held-out ASL accuracy result. See [methods, negative results and source references](research/README.md).
