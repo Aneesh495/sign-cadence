@@ -12,7 +12,7 @@ from .isolated import LABELS, quality
 
 SEEDS = (17, 43, 109)
 WIDTH = 48
-INPUTS = 84
+INPUTS = 45
 ASSETS = Path(__file__).with_name("weights")
 
 

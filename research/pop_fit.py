@@ -118,7 +118,7 @@ def evaluate(records, threshold, margin):
 
 def choose(records):
     best = (float("-inf"), 0, 0)
-    for threshold in [0.55, 0.65, 0.75, 0.8, 0.85, 0.9, 0.95, 0.97, 0.99]:
+    for threshold in [0.95, 0.97, 0.99]:
         for margin in [0.1, 0.2, 0.3, 0.4]:
             result = evaluate(records, threshold, margin)
             # Penalize an incorrect suggestion three times more than a missed suggestion.
@@ -170,6 +170,7 @@ def study(folder, out):
         "training": traces,
         "signers": groups,
         "train_samples": len(x),
+        "validation_summary": evaluate(validation, threshold, margin),
         "validation": validation,
         "runs": [],
     }

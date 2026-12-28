@@ -39,51 +39,31 @@ def describe(vectors):
     # Lower y means a higher hand in the camera image.
     active = np.quantile(wrists[:, :, 1], 0.25, axis=0) - 0.25 * detected.mean(axis=0)
     side = int(np.argmin(active))
-    other = 1 - side
-    wrist = wrists[:, side]
-    elbow = body[:, 2 + side]
-    shoulder = body[:, side]
     found = detected[:, side]
-    wrist[found] = hands[found, side, 0]
     direction = 1 if side == 0 else -1
-    wrist[:, 0] *= direction
-    elbow[:, 0] *= direction
-    shoulder[:, 0] *= direction
-    trajectory = np.column_stack(
-        [wrist, elbow[:, :2], wrists[:, other, 1], wrist[:, :2] - shoulder[:, :2]]
-    )
-    trajectory = np.clip(trajectory, -2, 2)
-    focus = np.argsort(trajectory[:, 1])[: max(3, len(trajectory) // 2)]
-    quantiles = np.quantile(trajectory, [0.1, 0.5, 0.9], axis=0)
-    velocity = np.diff(trajectory[:, :3], axis=0)
-    acceleration = np.diff(velocity, axis=0)
-    # Ignore idle lead-in and trailing frames when comparing the highest portion.
-    ordered = np.sort(focus)
-    region = trajectory[ordered]
-    progressive = region[np.linspace(0, len(region) - 1, 4).astype(int)]
-    shape = np.zeros(20)
+    vector = np.zeros(45)
     if found.any():
         palm = hands[found, side].copy()
-        palm -= palm[:, 0:1, :]
+        palm -= palm[:, :1]
         palm[:, :, 0] *= direction
         scale = np.maximum(np.linalg.norm(palm[:, 9], axis=1), 0.02)
         palm /= scale[:, None, None]
         tips = palm[:, FINGERS]
+        base = palm[:, [1, 5, 9, 13, 17]]
         lengths = np.linalg.norm(tips, axis=2)
-        shape = np.median(np.column_stack((tips.reshape(len(tips), -1), lengths)), axis=0)
-    vector = np.concatenate(
-        [
-            quantiles.ravel(),
-            region.mean(axis=0),
-            region.std(axis=0),
-            progressive[:, :3].ravel(),
-            np.abs(velocity).mean(axis=0),
-            velocity.std(axis=0),
-            np.abs(acceleration).mean(axis=0),
-            np.abs(velocity).max(axis=0),
-            shape,
-        ]
-    )
+        reach = np.linalg.norm(tips - base, axis=2)
+        spread = np.linalg.norm(np.diff(tips, axis=1), axis=2)
+        thumb = np.linalg.norm(tips[:, 0] - tips[:, 1], axis=1)
+        vector = np.concatenate(
+            [
+                np.median(tips, axis=0).ravel(),
+                np.median(lengths, axis=0),
+                np.median(reach, axis=0),
+                np.median(spread, axis=0),
+                [np.median(thumb)],
+                np.std(tips, axis=0).ravel(),
+            ]
+        )
     return Descriptor(vector, len(x), len(visible), int(found.sum()))
 
 
