@@ -15,6 +15,7 @@ from .model import Encoder
 from .video import frames
 from .isolated import SAMPLE_MS, MAX_CLIP_MS, describe
 from .classifier import Recognizer
+from .continuous import Decoder, SentenceModel, SAMPLE_MS as SENTENCE_MS, UNKNOWN
 from .phrases import decode as translate_private
 
 ASSETS = Path(__file__).with_name("weights")
@@ -38,6 +39,7 @@ class Stream:
         self.model, self.edges = demo_model() if self.probe else (model, None)
         self.vocab = VOCAB if self.probe else words
         self.isolated = isinstance(self.model, Recognizer)
+        self.sentence = Decoder(model) if isinstance(model, SentenceModel) else None
         self.samples = []
         self.next_sample = 0
         self.frame_count = 0
@@ -52,6 +54,8 @@ class Stream:
         self.restart()
 
     def restart(self):
+        if self.sentence:
+            self.sentence.break_segment()
         self.sealed.extend(self.active)
         self.active = ()
         self.state = None
@@ -76,7 +80,7 @@ class Stream:
             if prior < frame.start:
                 self.issue(prior, frame.start, "gap")
                 self.restart()
-            elif self.isolated and frame.start < self.next_sample:
+            elif (self.isolated or self.sentence) and frame.start < self.next_sample:
                 start, _, quality = self.clock[-1]
                 self.clock[-1] = (start, frame.end, quality)
                 if self.issues and self.issues[-1]["end"] == frame.start:
@@ -89,6 +93,13 @@ class Stream:
         self.clock.append((frame.start, frame.end, obs.quality))
         if obs.quality != "clear":
             self.issue(frame.start, frame.end, obs.quality)
+        if self.sentence:
+            self.sentence.push(frame.start, frame.end, obs.vector, obs.quality)
+            self.next_sample = frame.start + SENTENCE_MS
+            self.active = self.sentence.hits
+            self.history = self.sentence.history
+            return
+        if obs.quality != "clear":
             self.restart()
         elif self.model is not None and not self.isolated:
             self.state, scores = self.model.step(vector, self.state)
@@ -138,6 +149,16 @@ class Stream:
         if self.isolated:
             prediction = self.isolated_reading(reasons, end)
             text = prediction["label"] or ""
+        elif self.sentence:
+            reasons.append("research-word-review")
+            if UNKNOWN in tokens:
+                reasons.append("unsupported-vocabulary")
+            if self.locale != "en-US" or "multiple-people" in reasons:
+                text = ""
+                reasons.append("unsupported-sequence")
+            if len(text) > 300:
+                text = ""
+                reasons.append("caption-limit")
         elif not self.probe and self.model:
             reading = translate_private(tokens, self.locale, self.model.phrases)
             text = reading.text
@@ -169,12 +190,17 @@ class Stream:
                 if self.isolated
                 else {}
             ),
+            **(
+                {"research_model": self.model.digest, "sampled_frames": len(self.clock)}
+                if self.sentence
+                else {}
+            ),
             "status": "uncertain" if reasons else "provisional",
         }
 
 
 def decode(data, locale, detector=None, model=None, words=None):
     stream = Stream(locale, detector, model, words)
-    for frame in frames(data, long_edge=640 if stream.isolated else None):
+    for frame in frames(data, long_edge=640 if stream.isolated or stream.sentence else None):
         stream.push(frame)
     return stream.result()

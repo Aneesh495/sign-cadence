@@ -150,6 +150,11 @@ def load(path, digest):
     data = read(path, 8 * 1024**2)
     require(sha(data) == digest, "approval", "Model digest mismatch.")
     report = parse(data)
+    from .continuous import SCHEMA, checkpoint
+
+    if report.get("schema") == SCHEMA:
+        model = checkpoint(path, digest)
+        return model, model.vocabulary
     require(
         report.get("private") is True
         and report.get("task") == "continuous"
