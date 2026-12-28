@@ -10,6 +10,7 @@ from cadence.verify import verify, verify_record
 from cadence.acceptance import ANNOTATION
 from cadence.io import parse
 from scripts.browser import run as browser_run
+from research.pop_verify import verify as verify_pop, EVIDENCE
 from cadence.controls import control
 from cadence.errors import require
 from cadence.acceptance import ROOT
@@ -18,6 +19,7 @@ from cadence.acceptance import ROOT
 def build(evidence, destination):
     result = verify(evidence)
     controls = control(evidence)
+    real = verify_pop()
     destination.mkdir(exist_ok=False)
     subprocess.run(
         [sys.executable, "-m", "build", "--no-isolation", "--wheel", "--outdir", str(destination)],
@@ -46,6 +48,9 @@ def build(evidence, destination):
         )
         command = env / "bin/cadence"
         subprocess.run([command, "demo", "probe.mkv"], cwd=tmp, check=True)
+        subprocess.run(
+            [python, "-c", "from cadence.classifier import load; load()"], cwd=tmp, check=True
+        )
         result_json = subprocess.check_output([command, "inspect", "--probe", "probe.mkv"], cwd=tmp)
         require(b'"occluded"' in result_json, "package", "Uncertainty missing.")
         bad = subprocess.run([command, "inspect", "probe.mkv"], cwd=tmp, capture_output=True)
@@ -64,6 +69,8 @@ def build(evidence, destination):
         )
         screenshot = read(Path(temp) / "studio.png")
     with ZipFile(destination / "evidence.zip", "w", compression=ZIP_DEFLATED) as z:
+        for item in sorted(EVIDENCE.glob("*.json")):
+            z.write(item, "popsign/" + item.name)
         z.writestr("browser.zip", archive)
         z.writestr("studio.png", screenshot)
         for path in sorted(evidence.iterdir()):
@@ -74,6 +81,7 @@ def build(evidence, destination):
                 {
                     **result,
                     **controls,
+                    "popsign": real,
                     "wheel_sha256": sha(read(wheel)),
                     "browser_sha256": sha(archive),
                     "screenshot_sha256": sha(screenshot),

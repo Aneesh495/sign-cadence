@@ -240,6 +240,16 @@ def verify(out):
             and packaging["screenshot_sha256"] == observed["studio.png"],
             "package",
         )
+        if "popsign" in packaging:
+            from research.pop_verify import verify as verify_pop, EVIDENCE
+
+            check(verify_pop() == packaging["popsign"], "popsign")
+            packaged = out / "popsign"
+            check(
+                {p.name: sha(read(p)) for p in packaged.glob("*.json")}
+                == {p.name: sha(read(p)) for p in EVIDENCE.glob("*.json")},
+                "popsign-assets",
+            )
         raw = read(out / "browser.zip")
         with ZipFile(BytesIO(raw)) as z:
             receipt = parse(z.read("review.json"))["receipt"]

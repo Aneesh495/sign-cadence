@@ -6,7 +6,7 @@ export UV_PYTHON_DOWNLOADS=never
 export UV_CACHE_DIR ?= $(CURDIR)/.cache/uv
 export MPLCONFIGDIR ?= $(CURDIR)/.cache/mpl
 OUT ?= .local/evidence
-.PHONY: bootstrap test demo browser vision acceptance verify release
+.PHONY: bootstrap test demo browser vision acceptance verify release verify-real
 
 bootstrap:
 	test -x $(PY) || uv venv --python 3.12
@@ -29,5 +29,7 @@ acceptance:
 verify:
 	$(PY) -m cadence.verify $(OUT)
 	$(PY) -m cadence.controls $(OUT)
+verify-real:
+	$(PY) -m research.pop_verify
 release:
 	$(PY) -m scripts.release $(OUT) $(DEST)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sign-cadence"
-version = "0.1.0rc2"
+version = "0.2.0rc1"
 description = "An offline ASL video, caption revision and speech research lab"
 requires-python = ">=3.12,<3.13"
 dependencies = ["av==16.1.0", "numpy==2.2.6", "cryptography==46.0.5", "Pillow==12.2.0"]

@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.12.14'
       - run: python -m pip install uv==0.12.17
-      - run: make bootstrap test
+      - run: make bootstrap test verify-real
       - run: sudo apt-get update -qq && sudo apt-get install -y espeak-ng
       - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: make browser

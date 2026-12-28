@@ -124,6 +124,40 @@ def verify(cache=None):
         "metrics",
         "Validation totals disagree.",
     )
+    if (EVIDENCE / "demo.json").exists():
+        demo = parse(read(EVIDENCE / "demo.json"))
+        require(
+            demo["model"] == config["sha256"] and len(demo["records"]) == 8, "cli", "Invalid demo."
+        )
+        baseline = {r["id"]: r for r in report["runs"][3]["rows"]}
+        for item in demo["records"]:
+            record = baseline[item["sha256"]]
+            require(
+                record["reference"] == item["target"]
+                and item["status"] == "uncertain"
+                and item["speech"] is False,
+                "cli",
+                "Unreviewed speech or label mismatch.",
+            )
+            if record["score"] and not record["quality"]:
+                require(
+                    abs(max(record["score"]) - item["prediction"]["score"]) < 1e-10,
+                    "cli",
+                    "CLI scores differ.",
+                )
+    if (EVIDENCE / "browser.json").exists():
+        evidence = parse(read(EVIDENCE / "browser.json"))
+        require(
+            evidence["model"] == config["sha256"] and len(evidence["outcomes"]) == 3,
+            "browser",
+            "Invalid UI trace.",
+        )
+        for row in evidence["outcomes"]:
+            require(
+                not row["confirmed"] and not row["speech"] and row["target"] in (*LABELS, *UNKNOWN),
+                "browser",
+                "Unexpected review state.",
+            )
     if cache:
         splits, rows, _ = dataset(cache)
         require(encode(rows) == encode(source["clips"]), "inputs", "Cache differs from manifest.")
