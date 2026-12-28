@@ -13,7 +13,7 @@ from .language import translate, LOCALES
 from .limits import MAX_FRAMES, MAX_MS
 from .model import Encoder
 from .video import frames
-from .isolated import SAMPLE_MS, MAX_CLIP_MS, describe
+from .isolated import SAMPLE_MS, MAX_CLIP_MS
 from .classifier import Recognizer
 from .continuous import Decoder, SentenceModel, SAMPLE_MS as SENTENCE_MS, UNKNOWN
 from .phrases import decode as translate_private
@@ -129,7 +129,7 @@ class Stream:
                 "reason": "invalid-single-sign-clip",
                 "candidates": [],
             }
-        result = self.model.predict(describe(self.samples))
+        result = self.model.infer(self.samples)
         if result.reason:
             reasons.append(result.reason)
         return asdict(result)

@@ -2,6 +2,7 @@ import unittest
 import numpy as np
 from cadence.isolated import describe, quality
 from cadence.vision import SIZE
+from cadence.gesture import describe_motion
 
 
 class DescriptorTest(unittest.TestCase):
@@ -21,6 +22,8 @@ class DescriptorTest(unittest.TestCase):
         y[:, :189:3] *= -1
         y[:, -2:] = [0, 1]
         np.testing.assert_allclose(describe(x).features, describe(y).features)
+        np.testing.assert_allclose(describe_motion(x).features, describe_motion(y).features)
+        self.assertEqual(describe_motion(x).features.shape, (96,))
         self.assertIsNone(quality(describe(x)))
         x[:, -2] = 0
         self.assertEqual(quality(describe(x)), "insufficient-hand-detail")

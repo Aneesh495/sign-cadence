@@ -33,8 +33,11 @@ def standardize(x, mean, scale):
 def train(x, labels, seed, epochs=110):
     """One random-init network. Record all updates and the loss on training data."""
     require(
-        x.ndim == 2 and x.shape[1] == INPUTS and len(x) == len(labels), "model", "Invalid samples."
+        x.ndim == 2 and x.shape[1] in (INPUTS, 96) and len(x) == len(labels),
+        "model",
+        "Invalid samples.",
     )
+    inputs = x.shape[1]
     rng = np.random.default_rng(seed)
     mean = x.mean(axis=0)
     scale = np.maximum(x.std(axis=0), 0.04)
@@ -42,7 +45,7 @@ def train(x, labels, seed, epochs=110):
     classes = len(CATEGORIES) if np.max(labels) >= len(LABELS) else len(LABELS)
     target = np.eye(classes)[labels]
     weights = [
-        rng.normal(0, INPUTS**-0.5, (INPUTS, WIDTH)),
+        rng.normal(0, inputs**-0.5, (inputs, WIDTH)),
         np.zeros(WIDTH),
         rng.normal(0, WIDTH**-0.5, (WIDTH, classes)),
         np.zeros(classes),
@@ -57,7 +60,7 @@ def train(x, labels, seed, epochs=110):
         ordering = rng.permutation(len(x))
         for i in range(0, len(x), 24):
             idx = ordering[i : i + 24]
-            batch = samples[idx] + rng.normal(0, 0.09, (len(idx), INPUTS))
+            batch = samples[idx] + rng.normal(0, 0.09, (len(idx), inputs))
             w, b, u, c = weights
             hidden = np.tanh(batch @ w + b)
             scores = hidden @ u + c
@@ -95,6 +98,15 @@ class Recognizer:
         self.threshold = threshold
         self.margin = margin
 
+    def infer(self, samples):
+        if len(self.networks[0][0]) == 96:
+            from .gesture import describe_motion
+
+            return self.predict(describe_motion(samples))
+        from .isolated import describe
+
+        return self.predict(describe(samples))
+
     def predict(self, desc):
         reason = quality(desc)
         if reason:
@@ -123,20 +135,29 @@ def encode_weights(networks):
     return out.getvalue()
 
 
-def load():
-    config = parse(read(ASSETS / "isolated.json", 8192))
-    data = read(ASSETS / "isolated.npz", 1_000_000)
+def load(root=ASSETS, name="isolated"):
+    config = parse(read(root / (name + ".json"), 8192))
+    data = read(root / (name + ".npz"), 1_000_000)
+    variant = config.get("variant", "shape")
     require(
-        config["version"] == 1
-        and config["labels"] == list(CATEGORIES)
+        (config["version"] == 1 and variant == "shape")
+        or (config["version"] == 2 and variant in ("motion", "shape")),
+        "model",
+        "Unknown feature format.",
+    )
+    inputs = 96 if variant == "motion" else INPUTS
+    require(
+        config["labels"] == list(CATEGORIES)
+        and 0 <= config["threshold"] <= 1
+        and 0 <= config["margin"] <= 1
         and sha(data) == config["sha256"],
         "model",
         "Isolated model mismatch.",
     )
     shape = [
-        (INPUTS,),
-        (INPUTS,),
-        (INPUTS, WIDTH),
+        (inputs,),
+        (inputs,),
+        (inputs, WIDTH),
         (WIDTH,),
         (WIDTH, len(CATEGORIES)),
         (len(CATEGORIES),),
