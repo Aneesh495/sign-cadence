@@ -13,6 +13,8 @@ from .language import translate, LOCALES
 from .limits import MAX_FRAMES, MAX_MS
 from .model import Encoder
 from .video import frames
+from .isolated import SAMPLE_MS, MAX_CLIP_MS, describe
+from .classifier import Recognizer
 from .phrases import decode as translate_private
 
 ASSETS = Path(__file__).with_name("weights")
@@ -35,6 +37,10 @@ class Stream:
         self.observe = (lambda frame: probe(frame.rgb)) if self.probe else detector.observe
         self.model, self.edges = demo_model() if self.probe else (model, None)
         self.vocab = VOCAB if self.probe else words
+        self.isolated = isinstance(self.model, Recognizer)
+        self.samples = []
+        self.next_sample = 0
+        self.frame_count = 0
         self.motion = Motion()
         self.clock = []
         self.vectors = []
@@ -59,16 +65,24 @@ class Stream:
 
     def push(self, frame):
         require(
-            len(self.clock) < MAX_FRAMES and 0 <= frame.start < frame.end <= MAX_MS,
+            self.frame_count < MAX_FRAMES and 0 <= frame.start < frame.end <= MAX_MS,
             "limit",
             "Capture limit exceeded.",
         )
+        self.frame_count += 1
         if self.clock:
             prior = self.clock[-1][1]
             require(prior <= frame.start, "clock", "Overlapping capture.")
             if prior < frame.start:
                 self.issue(prior, frame.start, "gap")
                 self.restart()
+            elif self.isolated and frame.start < self.next_sample:
+                start, _, quality = self.clock[-1]
+                self.clock[-1] = (start, frame.end, quality)
+                if self.issues and self.issues[-1]["end"] == frame.start:
+                    self.issues[-1]["end"] = frame.end
+                self.motion.end = frame.end
+                return
         obs = self.observe(frame)
         vector = self.motion.push(frame, obs)
         self.vectors.append(vector)
@@ -76,10 +90,13 @@ class Stream:
         if obs.quality != "clear":
             self.issue(frame.start, frame.end, obs.quality)
             self.restart()
-        elif self.model is not None:
+        elif self.model is not None and not self.isolated:
             self.state, scores = self.model.step(vector, self.state)
             self.active = self.beam.push(scores, frame.start, frame.end)
             require(len(self.active) + len(self.sealed) <= 256, "limit", "Too many symbols.")
+        if self.isolated and frame.start >= self.next_sample:
+            self.samples.append(obs.vector)
+            self.next_sample = frame.start + SAMPLE_MS
         if frame.end - self.last >= 120 or obs.quality != "clear":
             self.publish(frame.end)
 
@@ -89,6 +106,22 @@ class Stream:
         if not self.history or self.history[-1]["symbols"] != tokens:
             self.history.append({"at": at, "symbols": tokens})
         self.last = at
+
+    def isolated_reading(self, reasons, end):
+        reasons.append("single-sign-review")
+        if end > MAX_CLIP_MS or "gap" in reasons or "multiple-people" in reasons:
+            reasons.append("invalid-single-sign-clip")
+            return {
+                "label": None,
+                "score": 0.0,
+                "margin": 0.0,
+                "reason": "invalid-single-sign-clip",
+                "candidates": [],
+            }
+        result = self.model.predict(describe(self.samples))
+        if result.reason:
+            reasons.append(result.reason)
+        return asdict(result)
 
     def result(self):
         require(self.clock, "empty", "No frames received.")
@@ -101,7 +134,11 @@ class Stream:
         meaning = translate(tokens, self.locale) if self.probe else None
         text = meaning.text if self.probe else " ".join(tokens)
         reasons = sorted({issue["reason"] for issue in self.issues})
-        if not self.probe and self.model:
+        prediction = None
+        if self.isolated:
+            prediction = self.isolated_reading(reasons, end)
+            text = prediction["label"] or ""
+        elif not self.probe and self.model:
             reading = translate_private(tokens, self.locale, self.model.phrases)
             text = reading.text
             reasons.extend(reading.reasons)
@@ -111,7 +148,7 @@ class Stream:
                 reasons.append("caption-limit")
         if not self.model:
             reasons.append("no-authorized-model")
-        elif not hits or (meaning and not meaning.complete):
+        elif not self.isolated and (not hits or (meaning and not meaning.complete)):
             reasons.append("unsupported-sequence")
         if hits and min(h.confidence for h in hits) < 0.65:
             reasons.append("low-confidence")
@@ -119,7 +156,7 @@ class Stream:
             "version": 1,
             "source": "synthetic" if self.probe else "capture",
             "locale": self.locale,
-            "frames": len(self.clock),
+            "frames": self.frame_count,
             "end": end,
             "text": text,
             "spans": [{**asdict(h), "label": self.vocab[h.symbol]} for h in hits],
@@ -127,12 +164,17 @@ class Stream:
             "reasons": reasons,
             "history": self.history,
             "meaning": asdict(meaning) if meaning else None,
+            **(
+                {"isolated": prediction, "sampled_frames": len(self.samples)}
+                if self.isolated
+                else {}
+            ),
             "status": "uncertain" if reasons else "provisional",
         }
 
 
 def decode(data, locale, detector=None, model=None, words=None):
     stream = Stream(locale, detector, model, words)
-    for frame in frames(data):
+    for frame in frames(data, long_edge=640 if stream.isolated else None):
         stream.push(frame)
     return stream.result()

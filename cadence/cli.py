@@ -30,6 +30,9 @@ def parser():
     inspect.add_argument("--consent", action="store_true")
     inspect.add_argument("--models", type=Path)
     inspect.add_argument("--checkpoint", type=Path)
+    inspect.add_argument(
+        "--isolated", action="store_true", help="Recognize one of six supported ASL signs."
+    )
     inspect.add_argument("--digest")
     inspect.add_argument("--cues", type=Path, help="JSON list of corrected, timed captions")
     inspect.add_argument("--confirm", help="Digest of the reviewed revision")
@@ -64,10 +67,19 @@ def inspect(args):
     require(args.probe or args.consent, "consent", "Confirm permission with --consent.")
     require(args.probe or args.models, "vision", "Provide --models for a capture.")
     require(not args.probe or not args.checkpoint, "model", "Probe weights are fixed.")
+    require(
+        not args.isolated or (not args.probe and not args.checkpoint),
+        "task",
+        "Use a single recognition mode.",
+    )
     data = read(args.video)
     with ExitStack() as stack:
         detector = None if args.probe else stack.enter_context(Landmarks(args.models))
         model, words = load(args.checkpoint, args.digest) if args.checkpoint else (None, None)
+        if args.isolated:
+            from .classifier import load as load_isolated
+
+            model = load_isolated()
         result = decode(data, args.locale, detector, model, words)
     review = Review(result, sha(data), Consent(True, args.speech, False, bool(args.export)))
     if args.cues:

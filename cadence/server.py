@@ -46,7 +46,7 @@ class Session:
             self.active.close()
         self.active = self.review = self.sample = self.record = None
 
-    def begin(self, kind, consent, locale, data):
+    def begin(self, kind, consent, locale, data, isolated=False):
         require(
             self.active is None and self.review is None,
             "active",
@@ -58,11 +58,16 @@ class Session:
             self.sample = data
         else:
             require(self.models, "vision", "Start the server with --models first.")
+            checkpoint = self.checkpoint
+            if isolated:
+                from .classifier import load as load_isolated
+
+                checkpoint = (load_isolated(), None)
             if kind == "camera":
-                self.active = Capture(consent, locale, self.models, *self.checkpoint)
+                self.active = Capture(consent, locale, self.models, *checkpoint)
                 return {"status": "capturing"}
             with Landmarks(self.models) as detector:
-                result = decode(data, locale, detector, *self.checkpoint)
+                result = decode(data, locale, detector, *checkpoint)
             self.review = Review(result, sha(data), consent)
         return self.review.state()
 
@@ -74,7 +79,15 @@ class Session:
             return {"models": bool(self.models), "checkpoint": self.checkpoint[0] is not None}
         if name in ("demo", "camera", "file"):
             require(options.get("version") == 1, "schema", "Invalid request version.")
-            return self.begin(name, Consent(**options["consent"]), options["locale"], body)
+            isolated = options.get("isolated", False)
+            require(
+                type(isolated) is bool and not (isolated and name == "demo"),
+                "task",
+                "Invalid recognition mode.",
+            )
+            return self.begin(
+                name, Consent(**options["consent"]), options["locale"], body, isolated
+            )
         if name in ("frame", "pause", "resume", "finish"):
             require(self.active, "capture", "Start a camera session first.")
             if name == "frame":

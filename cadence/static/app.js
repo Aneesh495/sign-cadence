@@ -108,9 +108,11 @@ function observe(result) {
   const uncertain = result.reasons.length > 0;
   label("status",uncertain ? "Uncertain" : "Provisional");
   $("status").dataset.state = result.status;
-  label("output",result.text || "No supported reading");
+  const reading = result.isolated;
+  const gloss = reading?.label?.replace("thankyou","thank you");
+  label("output",gloss ? "Possible sign · " + gloss + " (" + Math.round(reading.score*100) + "% model score)" : result.text || "No supported reading");
   label("reason",result.reasons.map(x => x.replaceAll("-"," ")).join(" · "));
-  label("counts",result.frames + " frames · " + result.history.length + " updates");
+  label("counts",result.frames + " frames · " + (reading ? result.sampled_frames + " sampled" : result.history.length + " updates"));
   label("duration",time(result.end));
   $("seek").max = result.end - 1;
   const position = capturing ? result.end - 1 : Number($("seek").value);
@@ -209,6 +211,7 @@ $("seek").oninput = () => { stopPlay(); seek(Number($("seek").value)); };
 
 function permission(kind) {
   next = kind;
+  $("singleSign").checked = false;
   for (const id of ["review","speech","retain","export"]) $(id+"Permission").checked = false;
   enable("start",false);
   $("consentDialog").showModal();
@@ -227,7 +230,7 @@ $("start").onclick = () => {
 $("sample").onclick = () => act(() => begin("demo",{review:true,speech:true,export:true,retain:true}));
 
 async function begin(kind,consent) {
-  const options = {version:1,consent,locale:$("locale").value};
+  const options = {version:1,consent,locale:$("locale").value,isolated:kind !== "demo" && $("singleSign").checked};
   selected = kind;
   let file = null;
   if (kind === "file") {
@@ -402,6 +405,6 @@ $("preview").src = "/poster.png";
 controls();
 call("status").then(status => {
   available = status.models;
-  if (available) label("hint",status.checkpoint ? "Private checkpoint active. Check every caption." : "Landmark review only. Enter your own caption for real footage.");
+  if (available) label("hint",status.checkpoint ? "Private checkpoint active. Check every caption." : "Choose single-sign recognition when opening a short clip. For other videos, enter your own caption.");
   controls();
 }).catch(error);
