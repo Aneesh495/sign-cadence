@@ -31,5 +31,6 @@ verify:
 	$(PY) -m cadence.controls $(OUT)
 verify-real:
 	$(PY) -m research.pop_verify
+	$(PY) -m research.continuous_verify
 release:
 	$(PY) -m scripts.release $(OUT) $(DEST)

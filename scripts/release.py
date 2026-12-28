@@ -11,6 +11,7 @@ from cadence.acceptance import ANNOTATION
 from cadence.io import parse
 from scripts.browser import run as browser_run
 from research.pop_verify import verify as verify_pop, EVIDENCE
+from research.continuous_verify import check as verify_continuous, EVIDENCE as CONTINUOUS
 from cadence.controls import control
 from cadence.errors import require
 from cadence.acceptance import ROOT
@@ -20,6 +21,7 @@ def build(evidence, destination):
     result = verify(evidence)
     controls = control(evidence)
     real = verify_pop()
+    continuous = verify_continuous()
     destination.mkdir(exist_ok=False)
     subprocess.run(
         [sys.executable, "-m", "build", "--no-isolation", "--wheel", "--outdir", str(destination)],
@@ -71,6 +73,8 @@ def build(evidence, destination):
     with ZipFile(destination / "evidence.zip", "w", compression=ZIP_DEFLATED) as z:
         for item in sorted(EVIDENCE.glob("*.json")):
             z.write(item, "popsign/" + item.name)
+        for item in sorted(CONTINUOUS.glob("*.json")):
+            z.write(item, "continuous/" + item.name)
         z.writestr("browser.zip", archive)
         z.writestr("studio.png", screenshot)
         for path in sorted(evidence.iterdir()):
@@ -82,6 +86,7 @@ def build(evidence, destination):
                     **result,
                     **controls,
                     "popsign": real,
+                    "continuous": continuous,
                     "wheel_sha256": sha(read(wheel)),
                     "browser_sha256": sha(archive),
                     "screenshot_sha256": sha(screenshot),

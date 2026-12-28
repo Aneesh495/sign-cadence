@@ -76,7 +76,13 @@ class Session:
             self.clear()
             return {"status": "cleared"}
         if name == "status":
-            return {"models": bool(self.models), "checkpoint": self.checkpoint[0] is not None}
+            from .continuous import SentenceModel
+
+            return {
+                "models": bool(self.models),
+                "checkpoint": self.checkpoint[0] is not None,
+                "research": isinstance(self.checkpoint[0], SentenceModel),
+            }
         if name in ("demo", "camera", "file"):
             require(options.get("version") == 1, "schema", "Invalid request version.")
             isolated = options.get("isolated", False)

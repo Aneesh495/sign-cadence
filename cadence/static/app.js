@@ -110,7 +110,8 @@ function observe(result) {
   $("status").dataset.state = result.status;
   const reading = result.isolated;
   const gloss = reading?.label?.replace("thankyou","thank you");
-  label("output",gloss ? "Possible sign · " + gloss + " (" + Math.round(reading.score*100) + "% model score)" : result.text || "No supported reading");
+  const hypothesis = result.research_model && result.text ? "Unreviewed words · " + result.text : result.text;
+  label("output",gloss ? "Possible sign · " + gloss + " (" + Math.round(reading.score*100) + "% model score)" : hypothesis || "No supported reading");
   label("reason",result.reasons.map(x => x.replaceAll("-"," ")).join(" · "));
   label("counts",result.frames + " frames · " + (result.sampled_frames ? result.sampled_frames + " sampled" : result.history.length + " updates"));
   label("duration",time(result.end));
@@ -410,6 +411,6 @@ $("preview").src = "/poster.png";
 controls();
 call("status").then(status => {
   available = status.models;
-  if (available) label("hint",status.checkpoint ? "Private checkpoint active. Check every caption." : "Choose single-sign recognition when opening a short clip. For other videos, enter your own caption.");
+  if (available) label("hint",status.research ? "Research model active. English word guesses need review. Choose single-sign recognition for one supported sign." : status.checkpoint ? "Private checkpoint active. Check every caption." : "Choose single-sign recognition when opening a short clip. For other videos, enter your own caption.");
   controls();
 }).catch(error);
