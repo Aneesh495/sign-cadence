@@ -13,6 +13,7 @@ from .isolated import LABELS, quality
 SEEDS = (17, 43, 109)
 WIDTH = 48
 INPUTS = 45
+CATEGORIES = (*LABELS, "other")
 ASSETS = Path(__file__).with_name("weights")
 
 
@@ -38,17 +39,18 @@ def train(x, labels, seed, epochs=110):
     mean = x.mean(axis=0)
     scale = np.maximum(x.std(axis=0), 0.04)
     samples = standardize(x, mean, scale)
-    target = np.eye(len(LABELS))[labels]
+    classes = len(CATEGORIES) if np.max(labels) >= len(LABELS) else len(LABELS)
+    target = np.eye(classes)[labels]
     weights = [
         rng.normal(0, INPUTS**-0.5, (INPUTS, WIDTH)),
         np.zeros(WIDTH),
-        rng.normal(0, WIDTH**-0.5, (WIDTH, len(LABELS))),
-        np.zeros(len(LABELS)),
+        rng.normal(0, WIDTH**-0.5, (WIDTH, classes)),
+        np.zeros(classes),
     ]
     velocity = [np.zeros_like(w) for w in weights]
     counts = target.sum(axis=0)
     require(np.all(counts > 0), "labels", "Training needs all six classes.")
-    balance = len(x) / len(LABELS) / counts[labels]
+    balance = len(x) / classes / counts[labels]
     trace = []
     steps = 0
     for epoch in range(epochs):
@@ -102,14 +104,14 @@ class Recognizer:
         first, second = order[:2]
         score = float(p[first])
         margin = float(p[first] - p[second])
-        if score < self.threshold or margin < self.margin:
+        if first >= len(LABELS) or score < self.threshold or margin < self.margin:
             return Prediction(None, score, margin, "unsupported-or-ambiguous", ())
         return Prediction(
             LABELS[first],
             score,
             margin,
             None,
-            tuple((LABELS[i], round(float(p[i]), 5)) for i in order[:3]),
+            tuple((CATEGORIES[i], round(float(p[i]), 5)) for i in order[:3]),
         )
 
 
@@ -126,12 +128,19 @@ def load():
     data = read(ASSETS / "isolated.npz", 1_000_000)
     require(
         config["version"] == 1
-        and config["labels"] == list(LABELS)
+        and config["labels"] == list(CATEGORIES)
         and sha(data) == config["sha256"],
         "model",
         "Isolated model mismatch.",
     )
-    shape = [(INPUTS,), (INPUTS,), (INPUTS, WIDTH), (WIDTH,), (WIDTH, len(LABELS)), (len(LABELS),)]
+    shape = [
+        (INPUTS,),
+        (INPUTS,),
+        (INPUTS, WIDTH),
+        (WIDTH,),
+        (WIDTH, len(CATEGORIES)),
+        (len(CATEGORIES),),
+    ]
     with ZipFile(BytesIO(data)) as z:
         require(sum(x.file_size for x in z.infolist()) <= 2_000_000, "model", "Invalid model size.")
     with np.load(BytesIO(data), allow_pickle=False) as archive:

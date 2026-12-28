@@ -10,7 +10,8 @@ from cadence.isolated import describe, quality, LABELS, MAX_CLIP_MS
 from cadence.io import read, parse, encode, create, sha
 from cadence.errors import require
 from cadence.vision import TASKS
-from .pop_extract import ROOT, UNKNOWN, SPLITS, SAMPLE_MS
+from .pop_extract import ROOT, UNKNOWN, SPLITS, SAMPLE_MS, NEGATIVES, NEGATIVE_RANGES
+from cadence.classifier import CATEGORIES
 
 
 def dataset(folder):
@@ -18,13 +19,12 @@ def dataset(folder):
     people = {key: set() for key in SPLITS}
     seen = set()
     manifest = []
+    groups = {}
     for path in sorted(folder.glob("*.json")):
         for row in parse(read(path)):
             split = row["split"]
             require(
-                split in splits
-                and row["sign"] in LABELS + UNKNOWN
-                and (row["sign"] in LABELS or split == "test"),
+                split in splits and row["sign"] in LABELS + NEGATIVES[split],
                 "scope",
                 "Unexpected data.",
             )
@@ -32,11 +32,12 @@ def dataset(folder):
             seen.add(row["sha256"])
             people[split].add(row["signer"])
             info = {k: v for k, v in row.items() if k not in ("frames", "signer")}
-            info["group"] = sha(("group:" + row["signer"]).encode())[:16]
+            info["group"] = groups.setdefault(row["signer"], len(groups) + 1)
             info["frames"] = len(row.get("frames", []))
             info["features_sha256"] = sha(encode(row.get("frames", [])))
             manifest.append(info)
             if "error" in row:
+                splits[split].append((row, None))
                 continue
             descriptor = describe([f["vector"] for f in row["frames"]])
             if row["end"] > MAX_CLIP_MS or any(
@@ -54,9 +55,9 @@ def dataset(folder):
 
 
 def data(rows):
-    selected = [(r, d) for r, d in rows if d is not None and r["sign"] in LABELS]
+    selected = [(r, d) for r, d in rows if d is not None]
     return np.array([d.features for _, d in selected]), np.array(
-        [LABELS.index(r["sign"]) for r, _ in selected]
+        [LABELS.index(r["sign"]) if r["sign"] in LABELS else len(LABELS) for r, _ in selected]
     )
 
 
@@ -92,9 +93,14 @@ def evaluate(records, threshold, margin):
         if p is None:
             continue
         first, second = np.argsort(-np.array(p))[:2]
-        label = LABELS[first]
+        label = CATEGORIES[first]
         correct += int(label == target)
-        if row["quality"] or p[first] < threshold or p[first] - p[second] < margin:
+        if (
+            label == "other"
+            or row["quality"]
+            or p[first] < threshold
+            or p[first] - p[second] < margin
+        ):
             continue
         if target in LABELS:
             accepted += 1
@@ -118,17 +124,29 @@ def evaluate(records, threshold, margin):
 
 def choose(records):
     best = (float("-inf"), 0, 0)
-    for threshold in [0.95, 0.97, 0.99]:
+    for threshold in [0.75, 0.80, 0.85, 0.90, 0.95, 0.97, 0.99]:
         for margin in [0.1, 0.2, 0.3, 0.4]:
             result = evaluate(records, threshold, margin)
             # Penalize an incorrect suggestion three times more than a missed suggestion.
-            value = 4 * result["correct_accepted"] - 3 * result["accepted"]
+            value = 4 * result["correct_accepted"] - 3 * (
+                result["accepted"] + result["unknown_accepted"]
+            )
             best = max(best, (value, threshold, margin))
     return best[1:]
 
 
 def study(folder, out):
     splits, manifest, groups = dataset(folder)
+    require(
+        all(
+            len(list(folder.glob(f"{split}-{sign}-*.json")))
+            == (count if sign in LABELS else NEGATIVE_RANGES[split])
+            for split, count in SPLITS.items()
+            for sign in LABELS + NEGATIVES[split]
+        ),
+        "coverage",
+        "Missing archive blocks.",
+    )
     out.mkdir(exist_ok=False)
     declaration = {
         "version": 1,
@@ -138,6 +156,7 @@ def study(folder, out):
         "task": "isolated",
         "known": LABELS,
         "unknown": UNKNOWN,
+        "negatives": NEGATIVES,
         "sample_ms": SAMPLE_MS,
         "tasks": TASKS,
         "signers": groups,
@@ -157,7 +176,7 @@ def study(folder, out):
     threshold, margin = choose(validation)
     config = {
         "version": 1,
-        "labels": LABELS,
+        "labels": CATEGORIES,
         "sha256": sha(weights),
         "threshold": threshold,
         "margin": margin,
@@ -183,7 +202,7 @@ def study(folder, out):
     report["runs"].append(
         {"seed": "ensemble", "rows": test, "summary": evaluate(test, threshold, margin)}
     )
-    centers = np.stack([x[y == k].mean(axis=0) for k in range(len(LABELS))])
+    centers = np.stack([x[y == k].mean(axis=0) for k in range(len(CATEGORIES))])
     scale = np.maximum(x.std(axis=0), 0.04)
 
     def nearest(vector):

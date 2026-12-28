@@ -16,6 +16,8 @@ ROOT = "https://signdata.cc.gatech.edu/data/popsign_v1_0/game/"
 SIGNS = ("hello", "yes", "no", "drink", "sleep", "thankyou")
 UNKNOWN = ("milk", "water")
 SPLITS = {"train": 12, "val": 6, "test": 6}
+NEGATIVES = {"train": ("dad", "book", "hungry", "please"), "val": ("cat", "mom"), "test": UNKNOWN}
+NEGATIVE_RANGES = {"train": 6, "val": 4, "test": 6}
 BLOCK = 18_000_000
 SAMPLE_MS = 85
 
@@ -124,10 +126,13 @@ def process(item):
 def gather(models, out):
     work = []
     for split, number in SPLITS.items():
-        names = SIGNS if split != "test" else SIGNS + UNKNOWN
+        names = SIGNS
         for index in range(number):
             for sign in names:
                 work.append((split, sign, index, number, models, out))
+        for index in range(NEGATIVE_RANGES[split]):
+            for sign in NEGATIVES[split]:
+                work.append((split, sign, index, NEGATIVE_RANGES[split], models, out))
     with ThreadPoolExecutor(max_workers=2) as pool:
         for job in [pool.submit(process, item) for item in work]:
             try:
