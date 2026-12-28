@@ -6,7 +6,7 @@ import sys
 from .errors import require
 
 MAX_BYTES = 64 * 1024**2
-MAX_PIXELS = 1920 * 1080
+MAX_PIXELS = 4_096 * 2_160
 MAX_FRAMES = 3600
 MAX_MS = 120_000
 GAP_MS = 400

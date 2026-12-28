@@ -18,7 +18,7 @@ class Frame:
     rgb: np.ndarray
 
 
-def frames(data: bytes):
+def frames(data: bytes, *, long_edge=None):
     require(0 < len(data) <= MAX_BYTES, "size", "Video must fit in 64 MiB.")
     previous = None
     origin = None
@@ -63,6 +63,13 @@ def frames(data: bytes):
                     end = start if delta <= GAP_MS else begin + min(duration, 100)
                     yield Frame(begin, end, rgb)
                 duration = round((picture.duration or 0) * picture.time_base * 1000)
+                if long_edge and max(picture.width, picture.height) > long_edge:
+                    ratio = long_edge / max(picture.width, picture.height)
+                    picture = picture.reformat(
+                        width=round(picture.width * ratio),
+                        height=round(picture.height * ratio),
+                        format="rgb24",
+                    )
                 previous = (start, picture.to_ndarray(format="rgb24"), max(1, duration or 40))
             require(previous is not None, "empty", "No decodable frames.")
             begin, rgb, duration = previous
