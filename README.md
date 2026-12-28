@@ -2,7 +2,7 @@
 
 A local research lab for ASL video, timed captions and speech. The studio shows each tentative reading beside its source interval. A person can pause, correct a caption, confirm that revision and then request speech.
 
-**Research preview.** The included model recognizes seven artificial motion symbols. Real clips use optional hand, face and pose tracking. Without a privately trained checkpoint, the studio shows framing and visibility and accepts human-authored captions. Real-video predictions always require correction and confirmation. No clinical, legal or interpreter-grade validation.
+**Research preview.** The studio includes a real ASL recognizer for six isolated signs. It also has a generated motion sample for testing interruptions. For continuous video, use a separately trained private checkpoint or enter reviewed captions. Real-video predictions always require correction and confirmation. No clinical, legal or interpreter-grade validation.
 
 ![A generated occlusion, the interrupted hypothesis and a reviewed caption](docs/images/studio.png)
 
@@ -26,7 +26,7 @@ make vision
 .venv/bin/cadence serve --models .local/models
 ```
 
-The optional setup downloads three hash-pinned MediaPipe tasks. Inference runs locally. The studio asks about review, speech, export and encrypted retention separately. The camera uses video only. For a local private checkpoint use `--checkpoint PATH --digest SHA256`. See [private fitting](docs/walkthroughs/02-fitting.md) before training.
+The optional setup downloads three hash-pinned MediaPipe tasks. For a short video, open a file or camera, select **Identify one ASL sign** and confirm recording permission. Use one sign per clip, up to 5.5 seconds. The supported vocabulary is **hello, yes, no, drink, sleep and thank you**. Inference runs locally. The studio asks about review, speech, export and encrypted retention separately. The camera uses video only. For a local private checkpoint use `--checkpoint PATH --digest SHA256`. See [private fitting](docs/walkthroughs/02-fitting.md) before training.
 
 ## CLI
 
@@ -36,6 +36,14 @@ The optional setup downloads three hash-pinned MediaPipe tasks. Inference runs l
 ```
 
 The default output includes partial hypotheses, uncertainty, timed spans and the revision digest. The [correction walkthrough](docs/walkthroughs/01-review.md) shows how to confirm and export. Never use `--probe` for human footage.
+
+For a single real sign after installing the vision tasks:
+
+```sh
+.venv/bin/cadence inspect clip.mp4 --models .local/models --consent --isolated
+```
+
+The result shows an experimental gloss or an abstention. The model score is a relative score over seven classes including “other”. The review starts with an empty caption, even when the model suggests a gloss.
 
 ## What was measured
 
