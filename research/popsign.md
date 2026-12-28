@@ -30,6 +30,10 @@ The ensemble's raw top-class accuracy was 81.6% on the six known signs. After re
 
 The [CLI trial](results/popsign/demo.json) read the first held-out recording for each of the eight signs. It suggested hello, no, sleep and thank you correctly. It abstained on yes, drink, milk and water. The [browser trial](results/popsign/browser.json) displayed hello and no, then withheld a reading for water. No automatic speech was issued. These trials use the same holdout as the benchmark. They check integration, not a second independent test population.
 
+## Controlled correction
+
+The [operator trial](pop_correction.py) masked a real held-out hello recording from 650 to 1,050 ms. The sampled visibility track marked 702 to 1,103 ms as out of frame. The recognizer abstained because it had insufficient hand detail. The operator supplied the known reference “Hello.” as a correction. The CLI rejected the stale revision, then generated 11,960 PCM samples for the confirmed revision using macOS Samantha. The [redacted trace](results/popsign/correction.json) includes the source and modified video hashes, timed issues and receipt. The operator used the dataset reference. This was a controlled masking exercise, with no live signer or independent linguistic adjudication.
+
 ## Reproduce
 
 ```sh

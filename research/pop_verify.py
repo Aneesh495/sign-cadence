@@ -158,6 +158,44 @@ def verify(cache=None):
                 "browser",
                 "Unexpected review state.",
             )
+    if (EVIDENCE / "correction.json").exists():
+        from cadence.captions import vtt
+
+        trace = parse(read(EVIDENCE / "correction.json"))
+        clip = next(row for row in source["clips"] if row["sha256"] == trace["input"])
+        cue = trace["cue"]
+        require(
+            clip["split"] == "test"
+            and clip["sign"] == "hello"
+            and cue["text"] == "Hello."
+            and trace["model"] == config["sha256"]
+            and trace["initial_status"] == "uncertain"
+            and trace["stale_rejected"] is True
+            and trace["prediction"]["label"] is None,
+            "correction",
+            "Unexpected correction state.",
+        )
+        require(
+            trace["mask_ms"] == [650, 1050]
+            and any(
+                i["reason"] == "out-of-frame" and i["start"] < 1050 and i["end"] > 650
+                for i in trace["issues"]
+            ),
+            "occlusion",
+            "Masked interval absent.",
+        )
+        confirmation = sha(
+            encode({"version": 1, "revision": 1, "source": trace["masked_input"], "cues": [cue]})
+        )
+        receipt = trace["audio"]
+        require(
+            trace["confirmed"] == receipt["revision"] == confirmation
+            and receipt["parts"][0]["spoken_sha256"] == sha(cue["text"].encode())
+            and receipt["parts"][0]["samples"] > 0
+            and trace["vtt_sha256"] == sha(vtt([(cue["start"], cue["end"], cue["text"])])),
+            "audio",
+            "Correction receipt mismatch.",
+        )
     if cache:
         splits, rows, _ = dataset(cache)
         require(encode(rows) == encode(source["clips"]), "inputs", "Cache differs from manifest.")
