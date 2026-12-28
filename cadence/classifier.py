@@ -1,0 +1,151 @@
+"""Closed-set motion classifier with explicit abstention and a portable NumPy checkpoint."""
+
+from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+import numpy as np
+from .align import log_softmax
+from .errors import require
+from .io import read, sha, parse
+from .isolated import LABELS, quality
+
+SEEDS = (17, 43, 109)
+WIDTH = 48
+INPUTS = 84
+ASSETS = Path(__file__).with_name("weights")
+
+
+@dataclass(frozen=True)
+class Prediction:
+    label: str | None
+    score: float
+    margin: float
+    reason: str | None
+    candidates: tuple
+
+
+def standardize(x, mean, scale):
+    return np.clip((x - mean) / scale, -4, 4)
+
+
+def train(x, labels, seed, epochs=110):
+    """One random-init network. Record all updates and the loss on training data."""
+    require(
+        x.ndim == 2 and x.shape[1] == INPUTS and len(x) == len(labels), "model", "Invalid samples."
+    )
+    rng = np.random.default_rng(seed)
+    mean = x.mean(axis=0)
+    scale = np.maximum(x.std(axis=0), 0.04)
+    samples = standardize(x, mean, scale)
+    target = np.eye(len(LABELS))[labels]
+    weights = [
+        rng.normal(0, INPUTS**-0.5, (INPUTS, WIDTH)),
+        np.zeros(WIDTH),
+        rng.normal(0, WIDTH**-0.5, (WIDTH, len(LABELS))),
+        np.zeros(len(LABELS)),
+    ]
+    velocity = [np.zeros_like(w) for w in weights]
+    counts = target.sum(axis=0)
+    require(np.all(counts > 0), "labels", "Training needs all six classes.")
+    balance = len(x) / len(LABELS) / counts[labels]
+    trace = []
+    steps = 0
+    for epoch in range(epochs):
+        ordering = rng.permutation(len(x))
+        for i in range(0, len(x), 24):
+            idx = ordering[i : i + 24]
+            batch = samples[idx] + rng.normal(0, 0.09, (len(idx), INPUTS))
+            w, b, u, c = weights
+            hidden = np.tanh(batch @ w + b)
+            scores = hidden @ u + c
+            error = (np.exp(log_softmax(scores)) - target[idx]) * balance[idx, None] / len(idx)
+            hidden_error = (error @ u.T) * (1 - hidden**2)
+            gradients = [
+                batch.T @ hidden_error + 0.004 * w,
+                hidden_error.sum(axis=0),
+                hidden.T @ error + 0.004 * u,
+                error.sum(axis=0),
+            ]
+            for matrix, momentum, grad in zip(weights, velocity, gradients, strict=True):
+                momentum *= 0.88
+                momentum += grad
+                matrix -= 0.025 * momentum
+            steps += 1
+        logp = log_softmax(np.tanh(samples @ w + b) @ u + c)
+        trace.append(round(float(-logp[np.arange(len(x)), labels].mean()), 6))
+    return [mean, scale, *weights], dict(seed=seed, epochs=epochs, steps=steps, loss=trace)
+
+
+def probabilities(x, network):
+    mean, scale, w, b, u, c = network
+    hidden = np.tanh(standardize(x, mean, scale) @ w + b)
+    return np.exp(log_softmax(hidden @ u + c))
+
+
+def ensemble(x, networks):
+    return np.mean([probabilities(x, n) for n in networks], axis=0)
+
+
+class Recognizer:
+    def __init__(self, networks, threshold, margin):
+        self.networks = networks
+        self.threshold = threshold
+        self.margin = margin
+
+    def predict(self, desc):
+        reason = quality(desc)
+        if reason:
+            return Prediction(None, 0.0, 0.0, reason, ())
+        p = ensemble(desc.features, self.networks)
+        order = np.argsort(-p)
+        first, second = order[:2]
+        score = float(p[first])
+        margin = float(p[first] - p[second])
+        if score < self.threshold or margin < self.margin:
+            return Prediction(None, score, margin, "unsupported-or-ambiguous", ())
+        return Prediction(
+            LABELS[first],
+            score,
+            margin,
+            None,
+            tuple((LABELS[i], round(float(p[i]), 5)) for i in order[:3]),
+        )
+
+
+def encode_weights(networks):
+    out = BytesIO()
+    np.savez_compressed(
+        out, **{f"s{i}_{j}": w for i, n in enumerate(networks) for j, w in enumerate(n)}
+    )
+    return out.getvalue()
+
+
+def load():
+    config = parse(read(ASSETS / "isolated.json", 8192))
+    data = read(ASSETS / "isolated.npz", 1_000_000)
+    require(
+        config["version"] == 1
+        and config["labels"] == list(LABELS)
+        and sha(data) == config["sha256"],
+        "model",
+        "Isolated model mismatch.",
+    )
+    shape = [(INPUTS,), (INPUTS,), (INPUTS, WIDTH), (WIDTH,), (WIDTH, len(LABELS)), (len(LABELS),)]
+    with ZipFile(BytesIO(data)) as z:
+        require(sum(x.file_size for x in z.infolist()) <= 2_000_000, "model", "Invalid model size.")
+    with np.load(BytesIO(data), allow_pickle=False) as archive:
+        networks = []
+        for i in range(len(SEEDS)):
+            network = [archive[f"s{i}_{j}"] for j in range(len(shape))]
+            require(
+                all(
+                    w.shape == s and np.isfinite(w).all()
+                    for w, s in zip(network, shape, strict=True)
+                )
+                and (network[1] > 0).all(),
+                "model",
+                "Invalid parameters.",
+            )
+            networks.append(network)
+    return Recognizer(networks, config["threshold"], config["margin"])
