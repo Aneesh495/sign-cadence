@@ -21,6 +21,8 @@ def secondary(folder):
     group = {}
     items = []
     refs = []
+    repeated = []
+    unique = {}
     for name in (*LABELS, *EXTRA):
         for n in range(2):
             rows = parse(read(folder / f"{name}-{n}.json"))
@@ -30,7 +32,13 @@ def secondary(folder):
                     "leakage",
                     "Duplicate or incorrect extra clip.",
                 )
-                known.add(item["id"])
+                if item["id"] in unique:
+                    require(unique[item["id"]] == item, "leakage", "Conflicting clip metadata.")
+                    repeated.append(
+                        {"id": item["id"], "sign": name, "block": n, "offset": item["offset"]}
+                    )
+                    continue
+                unique[item["id"]] = item
                 ref = {k: v for k, v in item.items() if k not in ("signer", "frames")}
                 ref.update(
                     group=group.setdefault(item["signer"], len(group) + 1),
@@ -58,6 +66,7 @@ def secondary(folder):
         "signers": len(group),
         "base_manifest": sha(read(EVIDENCE / "manifest.json")),
         "clips": refs,
+        "repeated": repeated,
     }
 
 

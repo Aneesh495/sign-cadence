@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT_DIR / "research" / "results" / "popsign"
 
 
-def check_records(records, clips, split, config):
+def check_records(records, clips, split, config, negatives=NEGATIVES):
     refs = {row["sha256"]: row for row in clips if row["split"] == split}
     require(len(records) == len(refs), "coverage", "Missing predictions.")
     accepted = correct = correct_accepted = unknown = unknown_accepted = known = 0
@@ -23,7 +23,7 @@ def check_records(records, clips, split, config):
         target = ref["sign"]
         require(target == record["reference"], "reference", "Label mismatch.")
         known += target in LABELS
-        unknown += target in NEGATIVES[split]
+        unknown += target in negatives[split]
         scores = record["score"]
         if scores is None:
             require(record["quality"] is not None, "quality", "Unexplained abstention.")
