@@ -47,7 +47,7 @@ The result shows an experimental gloss or an abstention. The model score is a re
 
 ## What was measured
 
-On **real PopSign footage**, the expanded model gave 74 correct suggestions and abstained on 62 of 136 known-sign clips from eight held-out participants. It mislabeled 2 of 43 unfamiliar clips. The original model gave 92 correct suggestions and mislabeled six unfamiliar clips on the same recordings. Both models cover six signs. See [the real-footage study](research/popsign.md) and run `make verify-real` to audit the evidence.
+On **121 new PopSign recordings** from the held-out partition, the expanded model gave 33 correct suggestions and abstained on 27 of 60 known-sign clips. It mislabeled 8 of 61 unfamiliar clips, including all seven “cut” recordings as “no.” The original model gave 42 correct suggestions, one wrong known-sign suggestion and 18 false suggestions on unfamiliar clips. See [the real-footage study](research/popsign.md) and run `make verify-real` to audit the evidence.
 
 The synthetic continuous landmark runs had zero symbol edits across 102 held-out symbols per seed, with 40–45 ms mean absolute matched boundary error. The same RGB runs had 26, 25 and 55 edits. The live decoder resets on occlusion and repeats a negation in the demonstration. This is why it withholds a complete caption.
 

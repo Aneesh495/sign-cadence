@@ -50,6 +50,17 @@ A [frozen plan](pop_wide.py) added 59 training recordings of 14 unfamiliar signs
 
 The expanded shape model won with a 0.90 threshold and 0.40 class gap. The [weight digest and development choice](https://github.com/Aneesh495/sign-cadence/commit/82dfcfd8dd603f2a7be83a5ec98db23e2f52b98c) were committed before fetching the final test ranges. On the [original holdout](results/wide/retrospective.json) it suggested 74 correct labels out of 136 known clips and mislabeled 2 of 43 unfamiliar clips. The original model had 92 correct suggestions and six false suggestions on the same recordings. The new model abstains more often.
 
+### Final test on new recordings
+
+The [audit manifest](results/wide/audit-manifest.json) records 122 sampled videos and excludes one previously evaluated thank you recording. The 121 remaining clips came from eight participant groups in the official test partition. These are fresh videos from the same test population. The [paired results](results/wide/audit.json) include every prediction and abstention.
+
+| Model | Correct suggestions / 60 known | Incorrect known suggestions | False suggestions / 61 unfamiliar | Abstentions across all 121 |
+|---|---:|---:|---:|---:|
+| Original | 42 | 1 | 18 | 60 |
+| Expanded | 33 | 0 | 8 | 80 |
+
+The expanded model issued 41 suggestions, 33 of them correct. Its false suggestion rate on unfamiliar signs fell from 29.5% to 13.1%. Known-sign coverage fell from 71.7% to 55%. All seven cut clips were mislabeled as no. One sad clip was mislabeled as thank you. The review step is essential even at the higher threshold.
+
 The [CLI](results/wide/demo.json), [browser](results/wide/browser.json), [camera adapter](results/wide/camera.json) and [controlled correction](results/wide/correction.json) repeated the integration trials with the new weights. The CLI and camera both suggested hello, no, sleep and thank you. Both abstained on yes, drink, milk and water. The browser displayed hello and no and abstained on water. The masked hello recording produced no suggestion. Speech followed a manual correction and confirmation.
 
 ## Controlled correction
