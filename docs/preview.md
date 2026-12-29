@@ -6,7 +6,13 @@ This preview includes generated training and replay evidence, a timed occlusion,
 
 ## Real ASL review
 
-Select single-sign recognition after installing the vision dependencies. The model covers hello, yes, no, drink, sleep and thank you. On 136 known-sign clips from eight held-out participants it suggested 92 correct labels and abstained on 44. It mislabeled six of 43 unfamiliar signs. The studio keeps an empty draft until human review. The [study](https://github.com/Aneesh495/sign-cadence/blob/v0.2.0-preview.1/research/popsign.md) includes training traces and clip-level evidence. PopSign ASL v1.0 by Georgia Tech and Deaf Professional Arts Network is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Select single-sign recognition after installing the vision dependencies. The model covers hello, yes, no, drink, sleep and thank you. On 136 known-sign clips from eight held-out participants it suggested 92 correct labels and abstained on 44. It mislabeled six of 43 unfamiliar signs. The studio keeps an empty draft until human review. The [study](https://github.com/Aneesh495/sign-cadence/blob/v0.3.0-preview.1/research/popsign.md) includes training traces and clip-level evidence. PopSign ASL v1.0 by Georgia Tech and Deaf Professional Arts Network is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+A separate test of the original model found 26 correct suggestions on 41 known clips and 19 false suggestions on 47 unfamiliar clips. The [camera replay](https://github.com/Aneesh495/sign-cadence/blob/v0.3.0-preview.1/research/results/comparison/camera.json) fed eight recorded videos to the camera adapter. Each run tested interruption, encrypted retention and deletion. All stayed unconfirmed and silent.
+
+## Continuous ASL
+
+The [How2Sign study](https://github.com/Aneesh495/sign-cadence/blob/v0.3.0-preview.1/research/continuous.md) tested a private CTC ensemble on 36 held-out parent videos. It matched one of 201 words and zero sentences, with 202 word edits. The wheel includes the decoder. The research checkpoint stays private under the noncommercial study policy. Six real file trials and one browser trial kept speech locked.
 
 ## Replay portability
 
@@ -15,10 +21,10 @@ The original Linux evidence produced a confidence difference of 3 × 10⁻¹⁶ 
 ## Open work
 
 - G01 needs independent timed real captures and signer isolation checks.
-- G02 now has held-out isolated-sign results. Continuous ASL, ASL Citizen, blinded meaning review and field calibration remain open. The three-clip How2Sign exercise measured training behavior only.
+- G02 needs usable continuous ASL accuracy, independent signer and studio splits, ASL Citizen evaluation, blinded meaning review and field calibration.
 - G03 needs pronunciation feedback and unsupported-sign coverage from fluent signers.
 - G04 needs extended conversational sequences and consent withdrawal with real participants.
 - G05 has eight generated tampering checks. Real referent and negation annotations remain open.
-- G06 has real ASL file review and a simulated-camera workflow. A physical camera and signer-led correction demonstration remain open.
+- G06 has real ASL file review, recorded camera input and a simulated browser camera. A physical camera and signer-led correction demonstration remain open.
 
 This is an experimental lab outside clinical, legal and interpreter-grade use. See the README for installation and the source tag for verification commands.

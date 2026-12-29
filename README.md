@@ -51,9 +51,9 @@ On **real PopSign footage from eight held-out signers**, the bundled model gave 
 
 The synthetic continuous landmark runs had zero symbol edits across 102 held-out symbols per seed, with 40–45 ms mean absolute matched boundary error. The same RGB runs had 26, 25 and 55 edits. The live decoder resets on occlusion and repeats a negation in the demonstration. This is why it withholds a complete caption.
 
-On three How2Sign clips, the best landmark run still made 22 word edits on 47 training words. Those clips were used for fitting only. There is no held-out ASL accuracy result. See [methods, negative results and source references](research/README.md).
+The [continuous How2Sign experiment](research/continuous.md) used 36 held-out parent videos. The ensemble matched one of 201 words and zero sentences. Its 202 word edits exceeded the 201 edits from empty output. The decoder is available for private research and review. The study has no verified signer separation.
 
-The [speech matrix](docs/operations.md) covers English, Spanish and French with local voices. Human pronunciation feedback is pending. The checked browser camera uses a simulated device. The [preview notes](docs/preview.md) list all open gates.
+The [speech matrix](docs/operations.md) covers English, Spanish and French with local voices. Human pronunciation feedback is pending. The browser camera uses a simulated device. Eight real PopSign recordings also passed through the camera adapter with pause, resume and encrypted deletion. The [preview notes](docs/preview.md) list all open gates.
 
 ## Reproduce
 

@@ -29,7 +29,11 @@ Earlier trials exposed a synthetic rendering bug. Both palms covered the shoulde
 
 The offline comparison decodes through missing frames. The live path resets at a missing observation, making a repeated negation visible on the harder [demo fixture](annotation.json). The extended run repeats 40 artificial clauses in 84.05 seconds. The grammar rejects the combined sequence. No audio is issued.
 
-## Real continuous ASL, training-only diagnostic
+## Real continuous ASL
+
+The [180-clip How2Sign study](continuous.md) evaluates a private model against 36 held-out parent videos. It made 202 edits on 201 reference words and matched no complete sentences. The separate diagnostic below used only training clips.
+
+## Earlier three-clip diagnostic
 
 [How2Sign](https://how2sign.github.io/) by Duarte, Palaskar, Ventura, Ghadiyaram, DeHaan, Torres and Giró-i-Nieto, CVPR 2021. Research only under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The [pinned mirror](https://huggingface.co/datasets/martinctl/how2sign-asl-clips/tree/cfe9b6482aa34d6f6bda1974a7b7cae822c16613) cuts frontal segments using realigned timestamps. We decoded three clips in memory, sampled every other frame for fitting, and lowercased and split English annotations on whitespace. We publish only counts, timing, hashes and loss. No recordings, sentences, landmarks or weights are included.
 
@@ -53,6 +57,8 @@ uv pip install pyarrow==22.0.0
 ```
 
 ## Isolated signs
+
+The [PopSign study](popsign.md) measures six-sign recognition and false suggestions on unfamiliar recordings.
 
 [ASL Citizen](https://www.microsoft.com/en-us/research/project/asl-citizen/) by Desai et al. has separate [Microsoft Research terms](https://www.microsoft.com/en-us/research/project/asl-citizen/dataset-license/). The private fitting path requires an explicitly approved isolated-task manifest. No ASL Citizen materials were used in these runs. A gloss classifier trained on isolated examples does not measure sentence translation.
 

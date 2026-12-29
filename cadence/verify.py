@@ -242,14 +242,25 @@ def verify(out):
         )
         if "popsign" in packaging:
             from research.pop_verify import verify as verify_pop, EVIDENCE
-
-            check(verify_pop() == packaging["popsign"], "popsign")
-            packaged = out / "popsign"
-            check(
-                {p.name: sha(read(p)) for p in packaged.glob("*.json")}
-                == {p.name: sha(read(p)) for p in EVIDENCE.glob("*.json")},
-                "popsign-assets",
+            from research.continuous_verify import (
+                check as verify_continuous,
+                EVIDENCE as CONTINUOUS,
             )
+            from research.pop_audit import check as verify_comparison, COMPARISON
+
+            studies = {"popsign": (verify_pop, EVIDENCE)}
+            if "continuous" in packaging or "comparison" in packaging:
+                studies.update(
+                    continuous=(verify_continuous, CONTINUOUS),
+                    comparison=(verify_comparison, COMPARISON),
+                )
+            for key, (audit, reference) in studies.items():
+                check(audit() == packaging[key], key)
+                check(
+                    {p.name: sha(read(p)) for p in (out / key).glob("*.json")}
+                    == {p.name: sha(read(p)) for p in reference.glob("*.json")},
+                    key + "-assets",
+                )
         raw = read(out / "browser.zip")
         with ZipFile(BytesIO(raw)) as z:
             receipt = parse(z.read("review.json"))["receipt"]
