@@ -124,12 +124,47 @@ def verify(cache=None):
         "metrics",
         "Validation totals disagree.",
     )
-    if (EVIDENCE / "demo.json").exists():
-        demo = parse(read(EVIDENCE / "demo.json"))
+    check_trials(EVIDENCE, source, config, report["runs"][3]["rows"])
+    if cache:
+        splits, rows, _ = dataset(cache)
+        require(encode(rows) == encode(source["clips"]), "inputs", "Cache differs from manifest.")
+        for run in report["runs"][:-1]:
+            for record, (row, desc) in zip(run["rows"], splits["test"], strict=True):
+                require(record["id"] == row["sha256"], "order", "Clip order mismatch.")
+                if desc is None:
+                    require(record["score"] is None, "replay", "Unexpected prediction.")
+                    continue
+                if run["seed"] == "ensemble":
+                    score = ensemble(desc.features, model.networks)
+                    decision = model.predict(desc)
+                    if decision.label:
+                        require(
+                            decision.label == LABELS[int(score.argmax())],
+                            "decision",
+                            "Wrong label.",
+                        )
+                else:
+                    score = probabilities(desc.features, model.networks[SEEDS.index(run["seed"])])
+                require(
+                    np.allclose(record["score"], score, atol=1e-10, rtol=0),
+                    "replay",
+                    "Prediction mismatch.",
+                )
+    return {
+        "verified": True,
+        "ranges": len(ids),
+        "signers": source["signers"],
+        "replayed": bool(cache),
+    }
+
+
+def check_trials(directory, source, config, records):
+    if (directory / "demo.json").exists():
+        demo = parse(read(directory / "demo.json"))
         require(
             demo["model"] == config["sha256"] and len(demo["records"]) == 8, "cli", "Invalid demo."
         )
-        baseline = {r["id"]: r for r in report["runs"][3]["rows"]}
+        baseline = {r["id"]: r for r in records}
         for item in demo["records"]:
             record = baseline[item["sha256"]]
             require(
@@ -139,29 +174,47 @@ def verify(cache=None):
                 "cli",
                 "Unreviewed speech or label mismatch.",
             )
+            if "suggested" in record:
+                require(
+                    record["suggested"] == item["prediction"]["label"], "cli", "Incorrect label."
+                )
             if record["score"] and not record["quality"]:
                 require(
                     abs(max(record["score"]) - item["prediction"]["score"]) < 1e-10,
                     "cli",
                     "CLI scores differ.",
                 )
-    if (EVIDENCE / "browser.json").exists():
-        evidence = parse(read(EVIDENCE / "browser.json"))
+    if (directory / "browser.json").exists():
+        evidence = parse(read(directory / "browser.json"))
         require(
             evidence["model"] == config["sha256"] and len(evidence["outcomes"]) == 3,
             "browser",
             "Invalid UI trace.",
         )
+        browser_refs = {r["id"]: r for r in records}
         for row in evidence["outcomes"]:
+            ref = browser_refs[row["id"]]
+            require(ref["reference"] == row["target"], "browser", "Wrong reference.")
+            if "suggested" in ref:
+                label = ref["suggested"]
+                require(
+                    (
+                        label.replace("thankyou", "thank you") in row["display"]
+                        if label
+                        else row["display"] == "No supported reading"
+                    ),
+                    "browser",
+                    "Display mismatch.",
+                )
             require(
                 not row["confirmed"] and not row["speech"] and row["target"] in (*LABELS, *UNKNOWN),
                 "browser",
                 "Unexpected review state.",
             )
-    if (EVIDENCE / "correction.json").exists():
+    if (directory / "correction.json").exists():
         from cadence.captions import vtt
 
-        trace = parse(read(EVIDENCE / "correction.json"))
+        trace = parse(read(directory / "correction.json"))
         clip = next(row for row in source["clips"] if row["sha256"] == trace["input"])
         cue = trace["cue"]
         require(
@@ -196,37 +249,6 @@ def verify(cache=None):
             "audio",
             "Correction receipt mismatch.",
         )
-    if cache:
-        splits, rows, _ = dataset(cache)
-        require(encode(rows) == encode(source["clips"]), "inputs", "Cache differs from manifest.")
-        for run in report["runs"][:-1]:
-            for record, (row, desc) in zip(run["rows"], splits["test"], strict=True):
-                require(record["id"] == row["sha256"], "order", "Clip order mismatch.")
-                if desc is None:
-                    require(record["score"] is None, "replay", "Unexpected prediction.")
-                    continue
-                if run["seed"] == "ensemble":
-                    score = ensemble(desc.features, model.networks)
-                    decision = model.predict(desc)
-                    if decision.label:
-                        require(
-                            decision.label == LABELS[int(score.argmax())],
-                            "decision",
-                            "Wrong label.",
-                        )
-                else:
-                    score = probabilities(desc.features, model.networks[SEEDS.index(run["seed"])])
-                require(
-                    np.allclose(record["score"], score, atol=1e-10, rtol=0),
-                    "replay",
-                    "Prediction mismatch.",
-                )
-    return {
-        "verified": True,
-        "ranges": len(ids),
-        "signers": source["signers"],
-        "replayed": bool(cache),
-    }
 
 
 if __name__ == "__main__":

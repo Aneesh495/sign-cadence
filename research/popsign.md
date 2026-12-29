@@ -14,7 +14,7 @@ The [video decoder](../cadence/video.py) downsizes phone clips to a 640-pixel lo
 
 The [classifier](../cadence/classifier.py) averages three random-init networks, each with 48 hidden units and 110 epochs. The comparison baseline uses nearest class centroids on standardized features. This design recognizes a small number of isolated signs. It does not infer sentence structure. An unrecognized sign may still resemble a supported class, so every output remains unconfirmed.
 
-## Held-out results
+## Original model on held-out recordings
 
 We sampled 486 videos across 45 participants. The training split had 29 participants, validation eight and test eight. From 204 training clips, 201 had sufficient usable observations. Each seed made 990 optimizer updates. The validation set selected a minimum score of 0.80 and a margin of 0.40. The test set included 136 in-vocabulary clips and 43 clips of unfamiliar signs.
 
@@ -29,6 +29,28 @@ We sampled 486 videos across 45 participants. The training split had 29 particip
 The ensemble's raw top-class accuracy was 81.6% on the six known signs. After rejection it supplied a correct suggestion on 67.6% of known clips. Across both groups, 92 of 98 suggestions were correct. Five milk clips and one water clip were mislabeled. The centroid comparison uses the same cutoff, which it never reached. Its top-class count is the useful comparison.
 
 The [CLI trial](results/popsign/demo.json) read the first held-out recording for each of the eight signs. It suggested hello, no, sleep and thank you correctly. It abstained on yes, drink, milk and water. The [browser trial](results/popsign/browser.json) displayed hello and no, then withheld a reading for water. No automatic speech was issued. These trials use the same holdout as the benchmark. They check integration, not a second independent test population.
+
+## Fresh recordings and camera replay
+
+The [shape and motion comparison](results/comparison/development.json) retained the original shape features on validation. Shape gave 52 correct suggestions, one wrong known-sign suggestion and two unfamiliar suggestions. Motion gave 43 correct suggestions and one unfamiliar suggestion. The selected weights matched the original SHA-256. Re-extracting all 486 recordings reproduced every feature hash and held-out score.
+
+The [second sample](results/comparison/fresh-report.json) came from new ranges in the official test archives. Eight recordings appeared twice because two dog ranges overlapped. The [manifest](results/comparison/fresh-manifest.json) records those repeats and counts each video once. Of 88 distinct clips, 41 contained known signs and 47 contained dog, happy, bye, food, where or go. All 26 known-sign suggestions were correct. The model mislabeled 19 unfamiliar clips, including six food clips as sleep. This exposes a failure mode even at high scores.
+
+The [camera replay](results/comparison/camera.json) converted eight original held-out recordings to timed JPEGs. The [adapter](video_replay.py) rejected a frame while paused, resumed, kept the result unconfirmed, encrypted the review, reopened it and deleted it for each recording. It suggested four correct labels and abstained four times. This exercise used the original model and recorded input.
+
+## Expanded training
+
+A [frozen plan](pop_wide.py) added 59 training recordings of 14 unfamiliar signs and 37 validation recordings of eight other unfamiliar signs. The new examples came from the official train and validation archives. Both encoders used the same 259 usable training examples. The [development study](results/wide/development.json) scored each correct suggestion at +1 and each wrong suggestion at −3.
+
+| Model | Correct suggestions / 82 known | Wrong known suggestions | False suggestions / 58 unfamiliar | Score |
+|---|---:|---:|---:|---:|
+| Original | 52 | 1 | 12 | 13 |
+| Expanded shape | 40 | 0 | 4 | 28 |
+| Expanded motion | 21 | 0 | 1 | 18 |
+
+The expanded shape model won with a 0.90 threshold and 0.40 class gap. The [weight digest and development choice](https://github.com/Aneesh495/sign-cadence/commit/82dfcfd8dd603f2a7be83a5ec98db23e2f52b98c) were committed before fetching the final test ranges. On the [original holdout](results/wide/retrospective.json) it suggested 74 correct labels out of 136 known clips and mislabeled 2 of 43 unfamiliar clips. The original model had 92 correct suggestions and six false suggestions on the same recordings. The new model abstains more often.
+
+The [CLI](results/wide/demo.json), [browser](results/wide/browser.json), [camera adapter](results/wide/camera.json) and [controlled correction](results/wide/correction.json) repeated the integration trials with the new weights. The CLI and camera both suggested hello, no, sleep and thank you. Both abstained on yes, drink, milk and water. The browser displayed hello and no and abstained on water. The masked hello recording produced no suggestion. Speech followed a manual correction and confirmation.
 
 ## Controlled correction
 
@@ -46,4 +68,22 @@ mkdir -p .local/pop
 
 The extraction requests up to 3.38 GB of archive ranges before retries. It holds video in memory and caches private landmark arrays for replay. Keep these arrays outside the repository and remove them after the study. The fixed inputs are described in [the manifest](results/popsign/manifest.json). Detector outputs can differ across hardware and runtimes. The verifier checks exact feature hashes in cache mode, and separately checks counts, coverage and model identity without the cache.
 
-The [CLI demonstration](pop_demo.py) and [browser test](pop_browser.py) read individual held-out ranges, check the original hashes and inspect the result. Both test that uncertain outputs remain silent. They do not require access to a physical camera.
+The current [CLI demonstration](pop_demo.py) and [browser test](pop_browser.py) target the expanded model. The original integration trials are archived under `results/popsign/`.
+
+For the comparison, reacquire the original clips and fit on verified features. The expanded study uses 78 additional 18 MB ranges across the three partitions. Use separate private folders and run the audit after freezing the weights.
+
+```sh
+.venv/bin/python -m research.pop_replay .local/models .local/replay
+.venv/bin/python -m research.pop_motion .local/replay .local/selected
+.venv/bin/python -m research.pop_motion .local/replay .local/selected --test
+.venv/bin/python -m research.pop_extra .local/models .local/extra
+.venv/bin/python -m research.pop_compare .local/extra .local/selected .local/fresh
+.venv/bin/python -m research.pop_wide .local/models .local/blocks train
+.venv/bin/python -m research.pop_wide .local/models .local/blocks val
+.venv/bin/python -m research.pop_wide_fit .local/replay .local/blocks .local/expanded
+.venv/bin/python -m research.pop_wide .local/models .local/blocks test
+.venv/bin/python -m research.pop_wide_fit .local/replay .local/blocks .local/expanded --audit
+make verify-real
+```
+
+The [audit](pop_wide_verify.py) checks the frozen development choice, clip IDs, class coverage, range counts, group separation, model hash and per-clip suggestions. It uses the published study files. To reproduce predictions, compare the local result files and model hashes with the [published records](results/wide/).

@@ -247,6 +247,7 @@ def verify(out):
                 EVIDENCE as CONTINUOUS,
             )
             from research.pop_audit import check as verify_comparison, COMPARISON
+            from research.pop_wide_verify import check as verify_wide, WIDE
 
             studies = {"popsign": (verify_pop, EVIDENCE)}
             if "continuous" in packaging or "comparison" in packaging:
@@ -254,6 +255,8 @@ def verify(out):
                     continuous=(verify_continuous, CONTINUOUS),
                     comparison=(verify_comparison, COMPARISON),
                 )
+            if "wide" in packaging:
+                studies["wide"] = (verify_wide, WIDE)
             for key, (audit, reference) in studies.items():
                 check(audit() == packaging[key], key)
                 check(

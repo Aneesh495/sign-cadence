@@ -15,6 +15,7 @@ WIDTH = 48
 INPUTS = 45
 CATEGORIES = (*LABELS, "other")
 ASSETS = Path(__file__).with_name("weights")
+DEFAULT_MODEL = "wide"
 
 
 @dataclass(frozen=True)
@@ -93,7 +94,8 @@ def ensemble(x, networks):
 
 
 class Recognizer:
-    def __init__(self, networks, threshold, margin):
+    def __init__(self, networks, threshold, margin, digest=None):
+        self.digest = digest
         self.networks = networks
         self.threshold = threshold
         self.margin = margin
@@ -178,4 +180,4 @@ def load(root=ASSETS, name="isolated"):
                 "Invalid parameters.",
             )
             networks.append(network)
-    return Recognizer(networks, config["threshold"], config["margin"])
+    return Recognizer(networks, config["threshold"], config["margin"], config["sha256"])

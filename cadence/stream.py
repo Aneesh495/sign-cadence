@@ -193,7 +193,11 @@ class Stream:
             "history": self.history,
             "meaning": asdict(meaning) if meaning else None,
             **(
-                {"isolated": prediction, "sampled_frames": len(self.samples)}
+                {
+                    "isolated": prediction,
+                    "isolated_model": self.model.digest,
+                    "sampled_frames": len(self.samples),
+                }
                 if self.isolated
                 else {}
             ),

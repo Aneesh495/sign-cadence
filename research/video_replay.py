@@ -81,6 +81,7 @@ def exercise(models, row):
                 "frames": obs["frames"],
                 "sampled": obs["sampled_frames"],
                 "result": obs["isolated"],
+                "model": obs["isolated_model"],
                 "deleted": True,
                 "speech": False,
                 "confirmed": False,

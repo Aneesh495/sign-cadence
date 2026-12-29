@@ -11,12 +11,13 @@ from cadence.io import read, parse, create, encode, sha
 from cadence.errors import require
 from .pop_demo import sample
 from .pop_verify import EVIDENCE
+from .pop_wide_verify import WIDE
 
 
 def run(models, chrome, out):
     study = parse(read(EVIDENCE / "manifest.json"))
-    report = parse(read(EVIDENCE / "report.json"))
-    expected = {r["id"]: r for r in report["runs"][3]["rows"]}
+    report = parse(read(WIDE / "development.json"))
+    expected = {r["id"]: r for r in parse(read(WIDE / "retrospective.json"))["rows"]}
     outcomes = []
     with TemporaryDirectory() as temp, Server(0, models, Vault(Path(temp))) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
@@ -50,16 +51,13 @@ def run(models, chrome, out):
                     expect(page.locator("textarea")).to_have_value("")
                     text = page.locator("#output").inner_text()
                     ref = expected[sha(data)]
-                    scores = ref["score"]
-                    if scores and not ref["quality"]:
-                        best = max(range(len(scores)), key=scores.__getitem__)
-                        label = report["config"]["labels"][best]
-                        if label != "other" and scores[best] >= report["config"]["threshold"]:
-                            require(
-                                label.replace("thankyou", "thank you") in text,
-                                "ui",
-                                "Wrong display.",
-                            )
+                    label = ref["suggested"]
+                    if label:
+                        require(
+                            label.replace("thankyou", "thank you") in text, "ui", "Wrong display."
+                        )
+                    else:
+                        require(text == "No supported reading", "ui", "Abstention missing.")
                     outcomes.append(
                         {
                             "id": sha(data),

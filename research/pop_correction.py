@@ -106,7 +106,7 @@ def run(models, out):
             )
         trace = {
             "version": 1,
-            "model": parse(read(EVIDENCE / "report.json"))["config"]["sha256"],
+            "model": obs["isolated_model"],
             "input": source["sha256"],
             "masked_input": sha(video),
             "mask_ms": [650, 1050],

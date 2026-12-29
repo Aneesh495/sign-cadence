@@ -43,11 +43,11 @@ For a single real sign after installing the vision tasks:
 .venv/bin/cadence inspect clip.mp4 --models .local/models --consent --isolated
 ```
 
-The result shows an experimental gloss or an abstention. The model score is a relative score over seven classes including “other”. The review starts with an empty caption, even when the model suggests a gloss.
+The result shows an experimental gloss or an abstention. The model score is a relative score over seven classes including “other”. The review starts with an empty caption, even when the model suggests a gloss. The `isolated_model` field identifies the weights by SHA-256.
 
 ## What was measured
 
-On **real PopSign footage from eight held-out signers**, the bundled model gave 92 correct suggestions and abstained on 44 of 136 known-sign clips. It also mislabeled 6 of 43 unfamiliar clips. The 92 correct suggestions alone do not establish general ASL accuracy. See [the real-footage study](research/popsign.md) and run `make verify-real` to audit its evidence.
+On **real PopSign footage**, the expanded model gave 74 correct suggestions and abstained on 62 of 136 known-sign clips from eight held-out participants. It mislabeled 2 of 43 unfamiliar clips. The original model gave 92 correct suggestions and mislabeled six unfamiliar clips on the same recordings. Both models cover six signs. See [the real-footage study](research/popsign.md) and run `make verify-real` to audit the evidence.
 
 The synthetic continuous landmark runs had zero symbol edits across 102 held-out symbols per seed, with 40–45 ms mean absolute matched boundary error. The same RGB runs had 26, 25 and 55 edits. The live decoder resets on occlusion and repeats a negation in the demonstration. This is why it withholds a complete caption.
 

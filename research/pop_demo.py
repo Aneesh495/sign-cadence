@@ -10,6 +10,7 @@ from cadence.io import parse, read, sha, encode, create
 from cadence.errors import require
 from cadence.isolated import LABELS
 from .pop_verify import EVIDENCE
+from .pop_wide_verify import WIDE
 from .pop_extract import ROOT, request
 
 
@@ -22,8 +23,8 @@ def sample(clip):
 
 def run(models, out):
     manifest = parse(read(EVIDENCE / "manifest.json"))
-    report = parse(read(EVIDENCE / "report.json"))
-    rows = {r["id"]: r for r in report["runs"][3]["rows"]}
+    report = parse(read(WIDE / "development.json"))
+    rows = {r["id"]: r for r in parse(read(WIDE / "retrospective.json"))["rows"]}
     results = []
     for name in (*LABELS, *manifest["unknown"]):
         clip = next(v for v in manifest["clips"] if v["split"] == "test" and v["sign"] == name)
@@ -59,6 +60,12 @@ def run(models, out):
         )
         obs = result["observation"]
         prediction = obs["isolated"]
+        require(
+            obs["isolated_model"] == report["config"]["sha256"]
+            and prediction["label"] == rows[clip["sha256"]]["suggested"],
+            "prediction",
+            "Wrong model or label.",
+        )
         reference = rows[clip["sha256"]]
         score = reference["score"]
         if score and not reference["quality"]:

@@ -77,9 +77,9 @@ def inspect(args):
         detector = None if args.probe else stack.enter_context(Landmarks(args.models))
         model, words = load(args.checkpoint, args.digest) if args.checkpoint else (None, None)
         if args.isolated:
-            from .classifier import load as load_isolated
+            from .classifier import DEFAULT_MODEL, load as load_isolated
 
-            model = load_isolated()
+            model = load_isolated(name=DEFAULT_MODEL)
         result = decode(data, args.locale, detector, model, words)
     review = Review(result, sha(data), Consent(True, args.speech, False, bool(args.export)))
     if args.cues:

@@ -89,7 +89,7 @@ def development(base, original, directory):
     return test["config"]
 
 
-def camera(base, digest, trial):
+def camera(base, digest, trial, config):
     refs = {r["sha256"]: r["sign"] for r in base["clips"] if r["split"] == "test"}
     require(
         trial["mode"] == "recorded-video-jpeg-replay"
@@ -114,11 +114,14 @@ def camera(base, digest, trial):
             "camera",
             "Invalid replay.",
         )
+        require(row.get("model", config["sha256"]) == config["sha256"], "camera", "Wrong model.")
         result = row["result"]
         label = result["label"]
         if label:
             require(
-                label in LABELS and result["score"] >= 0.8 and result["margin"] >= 0.4,
+                label in LABELS
+                and result["score"] >= config["threshold"]
+                and result["margin"] >= config["margin"],
                 "camera",
                 "Invalid label.",
             )
@@ -172,7 +175,9 @@ def check(directory=COMPARISON):
         "verified": True,
         "sample": counts,
         "duplicates": len(data["repeated"]),
-        "camera": camera(base, sha(source), parse(read(directory / "camera.json"))),
+        "camera": camera(
+            base, sha(source), parse(read(directory / "camera.json")), original["config"]
+        ),
     }
 
 

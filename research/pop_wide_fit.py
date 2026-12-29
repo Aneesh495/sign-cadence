@@ -120,7 +120,7 @@ def fit(cache, folder, out):
     print("choice", best, report["decision"], config)
 
 
-def audit(folder, out):
+def audit(cache, folder, out):
     source = read(out / "development-manifest.json")
     report = read(out / "development.json")
     config = parse(report)["config"]
@@ -138,10 +138,14 @@ def audit(folder, out):
         "Shared video.",
     )
     manifest["development"] = sha(report)
+    expanded = load(out, "wide")
     results = dict(
         original=run_one(load(), items["test"], "shape"),
-        expanded=run_one(load(out, "wide"), items["test"], config["variant"]),
+        expanded=run_one(expanded, items["test"], config["variant"]),
     )
+    # Re-score the original test population separately from the untouched audit.
+    retrospective = run_one(expanded, rows(cache, "test"), config["variant"])
+    create(out / "retrospective.json", encode(retrospective))
     create(out / "audit-manifest.json", encode(manifest))
     create(out / "audit.json", encode(dict(inputs=sha(encode(manifest)), results=results)))
     for name, run in results.items():
@@ -156,6 +160,6 @@ if __name__ == "__main__":
     p.add_argument("--audit", action="store_true")
     args = p.parse_args()
     if args.audit:
-        audit(args.extra, args.output)
+        audit(args.base, args.extra, args.output)
     else:
         fit(args.base, args.extra, args.output)

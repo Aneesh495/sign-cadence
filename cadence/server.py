@@ -60,9 +60,9 @@ class Session:
             require(self.models, "vision", "Start the server with --models first.")
             checkpoint = self.checkpoint
             if isolated:
-                from .classifier import load as load_isolated
+                from .classifier import DEFAULT_MODEL, load as load_isolated
 
-                checkpoint = (load_isolated(), None)
+                checkpoint = (load_isolated(name=DEFAULT_MODEL), None)
             if kind == "camera":
                 self.active = Capture(consent, locale, self.models, *checkpoint)
                 return {"status": "capturing"}

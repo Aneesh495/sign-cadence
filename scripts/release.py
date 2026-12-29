@@ -12,6 +12,7 @@ from cadence.io import parse
 from scripts.browser import run as browser_run
 from research.pop_verify import verify as verify_pop, EVIDENCE
 from research.pop_audit import check as verify_comparison, COMPARISON
+from research.pop_wide_verify import check as verify_wide, WIDE
 from research.continuous_verify import check as verify_continuous, EVIDENCE as CONTINUOUS
 from cadence.controls import control
 from cadence.errors import require
@@ -24,6 +25,7 @@ def build(evidence, destination):
     real = verify_pop()
     continuous = verify_continuous()
     comparison = verify_comparison()
+    wide = verify_wide()
     destination.mkdir(exist_ok=False)
     subprocess.run(
         [sys.executable, "-m", "build", "--no-isolation", "--wheel", "--outdir", str(destination)],
@@ -53,7 +55,9 @@ def build(evidence, destination):
         command = env / "bin/cadence"
         subprocess.run([command, "demo", "probe.mkv"], cwd=tmp, check=True)
         subprocess.run(
-            [python, "-c", "from cadence.classifier import load; load()"], cwd=tmp, check=True
+            [python, "-c", 'from cadence.classifier import load; load(); load(name="wide")'],
+            cwd=tmp,
+            check=True,
         )
         result_json = subprocess.check_output([command, "inspect", "--probe", "probe.mkv"], cwd=tmp)
         require(b'"occluded"' in result_json, "package", "Uncertainty missing.")
@@ -79,6 +83,8 @@ def build(evidence, destination):
             z.write(item, "continuous/" + item.name)
         for item in sorted(COMPARISON.glob("*.json")):
             z.write(item, "comparison/" + item.name)
+        for item in sorted(WIDE.glob("*.json")):
+            z.write(item, "wide/" + item.name)
         z.writestr("browser.zip", archive)
         z.writestr("studio.png", screenshot)
         for path in sorted(evidence.iterdir()):
@@ -92,6 +98,7 @@ def build(evidence, destination):
                     "popsign": real,
                     "continuous": continuous,
                     "comparison": comparison,
+                    "wide": wide,
                     "wheel_sha256": sha(read(wheel)),
                     "browser_sha256": sha(archive),
                     "screenshot_sha256": sha(screenshot),
